@@ -1,44 +1,62 @@
-import { useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import Navbar from './components/Navbar.jsx';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
+import { CartProvider } from './context/CartContext.jsx';
+import CartPage from './pages/CartPage.jsx';
+import CustomerOrdersPage from './pages/CustomerOrdersPage.jsx';
+import HomePage from './pages/HomePage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
+import RoleStarterPage from './pages/RoleStarterPage.jsx';
+import ShopPage from './pages/ShopPage.jsx';
 
-function App() {
-  // State holds data that can change over time on the screen
-  const [status, setStatus] = useState({ loading: true, data: null, error: null });
-
-  // useEffect runs once when the component first loads on screen
-  useEffect(() => {
-    fetch('/api/health')
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => setStatus({ loading: false, data, error: null }))
-      .catch((err) => setStatus({ loading: false, data: null, error: err.message }));
-  }, []);
-
+export default function App() {
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', maxWidth: 640, margin: '3rem auto', padding: '1rem' }}>
-      <h1>RationWala</h1>
-      <p>Phase 0: React (Frontend) + Express (Backend) Connection Test</p>
+    <BrowserRouter>
+      <AuthProvider>
+        <CartProvider>
+          <div className="min-h-screen bg-slate-50">
+            <Navbar />
+            <main className="mx-auto max-w-5xl px-4 py-6">
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/shops/:shopId" element={<ShopPage />} />
+                <Route path="/cart" element={<CartPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
 
-      <section style={{ marginTop: '1.5rem', padding: '1rem', border: '1px solid #ddd', borderRadius: 8 }}>
-        <h2>Backend Status</h2>
-        {status.loading && <p>Checking backend connection...</p>}
-        {status.error && (
-          <p style={{ color: 'crimson' }}>
-            Could not reach backend: {status.error}. Make sure the backend server is running on port 5000.
-          </p>
-        )}
-        {status.data && (
-          <div style={{ color: 'green' }}>
-            <p>
-              <strong>Connected!</strong> {status.data.message}
-            </p>
-            <small>Server time: {status.data.timestamp}</small>
+                <Route
+                  path="/orders"
+                  element={
+                    <ProtectedRoute allowedRoles={['customer']}>
+                      <CustomerOrdersPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/shopkeeper"
+                  element={
+                    <ProtectedRoute allowedRoles={['shopkeeper']}>
+                      <RoleStarterPage role="shopkeeper" />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/delivery"
+                  element={
+                    <ProtectedRoute allowedRoles={['delivery']}>
+                      <RoleStarterPage role="delivery" />
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </main>
           </div>
-        )}
-      </section>
-    </main>
+        </CartProvider>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
-
-export default App;

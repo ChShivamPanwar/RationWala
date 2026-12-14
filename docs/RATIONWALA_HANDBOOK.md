@@ -137,7 +137,7 @@ We will store data in **4 MongoDB Collections** via Mongoose Schemas:
 ## 7. Build Log
 - [x] **Phase 0:** Environment setup, Express `/api/health`, React + Vite `/api` proxy, renamed to **RationWala**, handbook created.
 - [x] **Phase 1:** MongoDB Atlas connection (`rationwala` DB), Mongoose models (`User`, `Shop`, `Product`, `Order`), JWT + bcrypt auth, RBAC middleware, and full Shop/Product/Order APIs verified end-to-end.
-- [ ] **Phase 2:** React Router, Tailwind CSS, Auth & Cart Context, Customer storefront.
+- [x] **Phase 2:** React Router, Tailwind CSS, Auth & Cart Context, Customer storefront (`/`, `/shops/:shopId`, `/cart`, `/orders`, `/login`, `/register`).
 - [ ] **Phase 3:** Shopkeeper & Delivery Man dashboards.
 - [ ] **Phase 4:** Socket.io real-time alerts & Cloudinary product photos.
 - [ ] **Phase 5:** Validation, error handling, testing, GitHub + Railway live deployment.
@@ -161,6 +161,14 @@ We will store data in **4 MongoDB Collections** via Mongoose Schemas:
 4. **Backend Separation:** `routes/` (URLs) → `middleware/` (guards) → `controllers/` (logic) → `models/` (MongoDB).
 5. **Password Hashing (`bcryptjs`):** Hash on signup (`bcrypt.hash`), compare on login (`bcrypt.compare`) — never store plain-text passwords.
 6. **JWT & RBAC (`jsonwebtoken`):** Sign `{ userId, role }` on login; verify with `protect` middleware (`401` if invalid) and `authorize(...roles)` (`403` if wrong role).
+
+### Phase 2 Essentials (React Routing, Global State & Storefront)
+1. **React Router (`BrowserRouter`, `Routes`, `Route`, `Link`, `useNavigate`, `useParams`):** Switches screens in the browser without full page reloads. `useParams()` reads dynamic URL segments like `:shopId`.
+2. **Axios + Request Interceptors (`api/client.js`):** One shared Axios instance automatically attaches `Authorization: Bearer <token>` from `localStorage` before every request.
+3. **Context API (`AuthContext`, `CartContext`):** Shares global state (`user`, `cart`) across every page without passing props down 5 levels.
+4. **Role-Based Frontend Guards (`ProtectedRoute`):** Redirects logged-out users to `/login` and sends wrong-role users to their own dashboard (`/shopkeeper` or `/delivery`).
+5. **Single-Shop Cart Rule + `localStorage`:** Cart persists across refreshes and warns before mixing items from two different shops (since each shop uses its own delivery rider).
+6. **Tailwind CSS v4:** Utility classes (`flex`, `grid`, `rounded-2xl`, `bg-emerald-600`, `sm:grid-cols-2`) style mobile-first layouts directly in JSX.
 
 ---
 
@@ -207,3 +215,18 @@ flowchart LR
   - `PATCH /api/orders/:orderId/assign` — Shopkeeper assigns their own rider → `out_for_delivery` (`protect`, `shopkeeper`)
   - `GET /api/orders/delivery` — Rider's assigned deliveries (`protect`, `delivery`)
   - `PATCH /api/orders/:orderId/deliver` — Rider confirms 4-digit OTP + COD cash collected → `delivered` (`protect`, `delivery`)
+
+---
+
+## 10. Phase 2 Architecture & Customer Flow
+
+### Phase 2 System Design Chart
+```mermaid
+flowchart LR
+    User["Customer Browser (:5173)"] --> Router["React Router (App.jsx)"]
+    Router --> Pages["Pages: Home, Shop, Cart, Orders, Login, Register"]
+    Pages --> Contexts["AuthContext & CartContext (localStorage)"]
+    Contexts --> Axios["Axios Client + JWT Interceptor"]
+    Axios -->|"Vite /api Proxy"| Express["Express API (:5000)"]
+    Express --> Atlas["MongoDB Atlas (rationwala DB)"]
+```
