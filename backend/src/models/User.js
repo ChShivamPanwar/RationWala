@@ -1,0 +1,59 @@
+import mongoose from 'mongoose';
+
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, 'Name is required'],
+      trim: true,
+    },
+    phone: {
+      type: String,
+      required: [true, 'Phone number is required'],
+      unique: true,
+      trim: true,
+      match: [/^[0-9]{10}$/, 'Phone number must be 10 digits'],
+    },
+    passwordHash: {
+      type: String,
+      required: [true, 'Password hash is required'],
+    },
+    role: {
+      type: String,
+      enum: ['customer', 'shopkeeper', 'delivery'],
+      default: 'customer',
+    },
+    // Links a delivery rider to the specific shopkeeper's Shop they work for
+    shopId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Shop',
+      default: null,
+    },
+    // Used by delivery riders to mark if they are ready for assignments
+    isAvailable: {
+      type: Boolean,
+      default: true,
+    },
+    // Optional saved default delivery address for customers
+    address: {
+      street: { type: String, trim: true, default: '' },
+      landmark: { type: String, trim: true, default: '' },
+      area: { type: String, trim: true, default: '' },
+      pincode: { type: String, trim: true, default: '' },
+    },
+  },
+  {
+    timestamps: true,
+    // Automatically strip sensitive/internal fields whenever User is sent as JSON
+    toJSON: {
+      transform(_doc, ret) {
+        delete ret.passwordHash;
+        delete ret.__v;
+        return ret;
+      },
+    },
+  }
+);
+
+const User = mongoose.model('User', userSchema);
+export default User;

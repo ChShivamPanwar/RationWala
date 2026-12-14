@@ -1,0 +1,242 @@
+import Order from '../models/Order.js';
+import Product from '../models/Product.js';
+import Shop from '../models/Shop.js';
+import User from '../models/User.js';
+
+/**
+ * POST /api/orders
+ * Customer places a single-shop order. Prices are verified on the server from MongoDB.
+ */
+export async function createOrder(req, res) {
+  try {
+    const { shopId, items, address, paymentMethod = 'COD' } = req.body;
+
+    if (!shopId || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ message: 'shopId and at least one item are required' });
+    }
+
+    const shop = await Shop.findById(shopId);
+    if (!shop) {
+      return res.status(404).json({ message: 'Shop not found' });
+    }
+    if (!shop.isOpen) {
+      return res.status(400).json({ message: 'This shop is currently closed' });
+    }
+
+    // Fetch all requested products belonging to this shop in one DB query
+    const productIds = items.map((i) => i.productId);
+    const dbProducts = await Product.find({ _id: { $in: productIds }, shopId: shop._id });
+    const productMap = new Map(dbProducts.map((p) => [p._id.toString(), p]));
+
+    const orderItems = [];
+    let itemsTotal = 0;
+
+    for (const item of items) {
+      const qty = Number(item.qty);
+      if (!Number.isInteger(qty) || qty < 1) {
+        return res.status(400).json({ message: 'Each item quantity must be at least 1' });
+      }
+
+      const dbProduct = productMap.get(String(item.productId));
+      if (!dbProduct) {
+        return res.status(400).json({
+          message: 'All items in an order must belong to the selected shop',
+        });
+      }
+      if (!dbProduct.inStock) {
+        return res.status(400).json({ message: `${dbProduct.name} is currently out of stock` });
+      }
+
+      orderItems.push({
+        productId: dbProduct._id,
+        name: dbProduct.name,
+        price: dbProduct.price,
+        qty,
+      });
+      itemsTotal += dbProduct.price * qty;
+    }
+
+    if (itemsTotal < shop.minOrder) {
+      return res.status(400).json({
+        message: `Minimum order amount for ${shop.name} is ₹${shop.minOrder}`,
+      });
+    }
+
+    const deliveryFee = shop.deliveryFee || 0;
+    const totalAmount = itemsTotal + deliveryFee;
+    const deliveryOtp = String(Math.floor(1000 + Math.random() * 9000));
+
+    const order = await Order.create({
+      customerId: req.user._id,
+      shopId: shop._id,
+      items: orderItems,
+      itemsTotal,
+      deliveryFee,
+      totalAmount,
+      paymentMethod,
+      address,
+      deliveryOtp,
+    });
+
+    return res.status(201).json({ order });
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const firstMsg = Object.values(error.errors)[0]?.message || 'Validation failed';
+      return res.status(400).json({ message: firstMsg });
+    }
+    console.error('Create order error:', error);
+    return res.status(500).json({ message: 'Server error placing order' });
+  }
+}
+
+/**
+ * GET /api/orders/my
+ * Customer views their own order history.
+ */
+export async function getMyOrders(req, res) {
+  try {
+    const orders = await Order.find({ customerId: req.user._id })
+      .populate('shopId', 'name phone area')
+      .populate('deliveryManId', 'name phone')
+      .sort({ createdAt: -1 });
+    return res.json({ orders });
+  } catch (error) {
+    console.error('Get my orders error:', error);
+    return res.status(500).json({ message: 'Server error loading your orders' });
+  }
+}
+
+/**
+ * GET /api/orders/shop
+ * Shopkeeper views incoming & past orders for their shop.
+ */
+export async function getShopOrders(req, res) {
+  try {
+    const shop = await Shop.findOne({ ownerId: req.user._id });
+    if (!shop) {
+      return res.status(404).json({ message: 'Create your shop profile first' });
+    }
+
+    const orders = await Order.find({ shopId: shop._id })
+      .populate('customerId', 'name phone')
+      .populate('deliveryManId', 'name phone')
+      .sort({ createdAt: -1 });
+    return res.json({ orders });
+  } catch (error) {
+    console.error('Get shop orders error:', error);
+    return res.status(500).json({ message: 'Server error loading shop orders' });
+  }
+}
+
+/**
+ * PATCH /api/orders/:orderId/status
+ * Shopkeeper updates order preparation status (accepted, packed, cancelled).
+ */
+export async function updateOrderStatus(req, res) {
+  try {
+    const { status } = req.body;
+    if (!['accepted', 'packed', 'cancelled'].includes(status)) {
+      return res.status(400).json({ message: 'Invalid status update for shopkeeper' });
+    }
+
+    const shop = await Shop.findOne({ ownerId: req.user._id });
+    if (!shop) return res.status(404).json({ message: 'Shop not found' });
+
+    const order = await Order.findById(req.params.orderId);
+    if (!order) return res.status(404).json({ message: 'Order not found' });
+    if (!order.shopId.equals(shop._id)) {
+      return res.status(403).json({ message: 'Order belongs to another shop' });
+    }
+
+    order.status = status;
+    await order.save();
+    return res.json({ order });
+  } catch (error) {
+    console.error('Update order status error:', error);
+    return res.status(500).json({ message: 'Server error updating order status' });
+  }
+}
+
+/**
+ * PATCH /api/orders/:orderId/assign
+ * Shopkeeper assigns one of their own delivery riders and marks out_for_delivery.
+ */
+export async function assignDeliveryMan(req, res) {
+  try {
+    const { deliveryManId } = req.body;
+    if (!deliveryManId) {
+      return res.status(400).json({ message: 'deliveryManId is required' });
+    }
+
+    const shop = await Shop.findOne({ ownerId: req.user._id });
+    if (!shop) return res.status(404).json({ message: 'Shop not found' });
+
+    const order = await Order.findById(req.params.orderId);
+    if (!order) return res.status(404).json({ message: 'Order not found' });
+    if (!order.shopId.equals(shop._id)) {
+      return res.status(403).json({ message: 'Order belongs to another shop' });
+    }
+
+    const rider = await User.findById(deliveryManId);
+    if (!rider || rider.role !== 'delivery' || !rider.shopId?.equals(shop._id)) {
+      return res.status(400).json({ message: 'Rider must be a delivery man from your own shop' });
+    }
+
+    order.deliveryManId = rider._id;
+    order.status = 'out_for_delivery';
+    await order.save();
+
+    return res.json({ order });
+  } catch (error) {
+    console.error('Assign delivery man error:', error);
+    return res.status(500).json({ message: 'Server error assigning delivery rider' });
+  }
+}
+
+/**
+ * GET /api/orders/delivery
+ * Delivery rider views orders assigned to them.
+ */
+export async function getDeliveryOrders(req, res) {
+  try {
+    const orders = await Order.find({ deliveryManId: req.user._id })
+      .populate('shopId', 'name address phone')
+      .populate('customerId', 'name phone')
+      .sort({ createdAt: -1 });
+    return res.json({ orders });
+  } catch (error) {
+    console.error('Get delivery orders error:', error);
+    return res.status(500).json({ message: 'Server error loading assigned deliveries' });
+  }
+}
+
+/**
+ * PATCH /api/orders/:orderId/deliver
+ * Delivery rider completes delivery after verifying the customer's 4-digit OTP.
+ */
+export async function markOrderDelivered(req, res) {
+  try {
+    const { otp, cashCollected } = req.body;
+    const order = await Order.findById(req.params.orderId);
+    if (!order) return res.status(404).json({ message: 'Order not found' });
+
+    if (!order.deliveryManId || !order.deliveryManId.equals(req.user._id)) {
+      return res.status(403).json({ message: 'This order is not assigned to you' });
+    }
+
+    if (String(otp).trim() !== order.deliveryOtp) {
+      return res.status(400).json({ message: 'Invalid delivery OTP' });
+    }
+
+    order.status = 'delivered';
+    if (order.paymentMethod === 'COD') {
+      order.cashCollected = cashCollected !== undefined ? Boolean(cashCollected) : true;
+    }
+    await order.save();
+
+    return res.json({ order });
+  } catch (error) {
+    console.error('Deliver order error:', error);
+    return res.status(500).json({ message: 'Server error completing delivery' });
+  }
+}

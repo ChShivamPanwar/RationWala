@@ -1,0 +1,209 @@
+# RationWala — Developer Handbook & Project Memory
+
+> **Purpose of this document:** Keep all system design, file responsibilities, MERN concepts, and phase-by-phase notes in one place so you can revise anytime and build future projects independently.
+
+---
+
+## 1. Project Overview
+- **App Name:** `RationWala`
+- **Problem Solved:** Enables local shops (kirana, dairy, bakery, medical) in areas where Blinkit/Zomato are unavailable to connect with nearby customers and deliver orders on time using **each shopkeeper's own delivery men**.
+- **3 Core Roles:**
+  1. **Customer:** Browses shops by area/pincode, checks open/closed status, places single-shop orders (COD first), tracks live delivery status.
+  2. **Shopkeeper:** Manages shop profile & open/close toggle, manages products & stock (`inStock`), creates/manages their **own delivery men**, accepts orders, and assigns a rider.
+  3. **Delivery Man:** Linked to one shop (`shopId`), toggles availability, views assigned orders with landmark + customer phone, marks `Picked Up` → `Delivered` (with OTP / cash collected status).
+
+---
+
+## 2. MERN Mental Model ("What Change Changes What?")
+
+Think of a MERN app as a **Restaurant**:
+
+| Layer | Technology | Restaurant Analogy | If you edit this code, what changes? |
+| :--- | :--- | :--- | :--- |
+| **Frontend UI** | React + Vite (`frontend/`) | Dining table & menu | Changing `.jsx` or CSS changes buttons, forms, colors, and what appears on screen. |
+| **Routes & Middleware** | Express (`backend/src/routes`, `middleware`) | Waiter & security guard | Changing routes changes URLs (`/api/orders`). Changing middleware changes *who* is allowed access. |
+| **Business Logic** | Node.js Controllers (`backend/src/controllers`) | Kitchen | Changing controllers changes calculations, validations, OTP generation, and rules. |
+| **Database** | MongoDB + Mongoose (`backend/src/models`) | Pantry & ledger | Changing schemas changes what data can be permanently saved and how records link together. |
+| **Real-Time** | Socket.io *(Phase 4)* | Kitchen bell | Lets the server push live alerts/updates to browsers without refreshing. |
+
+---
+
+## 3. Current Codebase Map (Phase 0 — Built & Verified)
+
+```text
+MERN PROJECT/
+├── .gitignore                 # Keeps node_modules/, .env, dist/, logs out of GitHub
+├── README.md                  # Public project summary for GitHub
+├── docs/
+│   └── RATIONWALA_HANDBOOK.md # This living study & architecture guide
+├── backend/
+│   ├── .env                   # Real local config (PORT=5000, CLIENT_URL=http://localhost:5173)
+│   ├── .env.example           # Safe template showing required env variable names
+│   ├── .gitignore             # Backend-specific ignore rules
+│   ├── package.json           # Dependencies (express, cors, dotenv) & scripts (dev, start)
+│   └── server.js              # Entry point: loads .env, sets CORS + JSON parser, exposes GET /api/health
+└── frontend/
+    ├── index.html             # HTML shell with <title>RationWala</title> and <div id="root">
+    ├── package.json           # Dependencies (react, react-dom) & Vite 6 dev tools
+    ├── vite.config.js         # Proxies /api/* requests from :5173 to Express on :5000
+    └── src/
+        ├── main.jsx           # Mounts React App inside #root
+        └── App.jsx            # Calls GET /api/health via useEffect and renders connection status
+```
+
+### Phase 0 Architecture & Flow
+```mermaid
+flowchart LR
+    Browser["User Browser"] -->|"Opens :5173"| Vite["React + Vite Dev Server (:5173)"]
+    Vite -->|"Proxy forwards /api/*"| Express["Node.js + Express (:5000)"]
+    Express -->|"Returns JSON"| Vite
+    Vite -->|"Updates DOM via React State"| Browser
+```
+
+---
+
+## 4. Database Blueprint (Phase 1 Target)
+
+We will store data in **4 MongoDB Collections** via Mongoose Schemas:
+
+1. **`User`**
+   - `name` (String, required)
+   - `phone` (String, required, unique — primary login ID for local users)
+   - `passwordHash` (String, required — hashed via `bcryptjs`, never plain text)
+   - `role` (`'customer' | 'shopkeeper' | 'delivery'`)
+   - `shopId` (`ObjectId` ref `'Shop'` — used when `role === 'delivery'` so a rider belongs to one shopkeeper)
+   - `isAvailable` (Boolean — used by delivery riders)
+
+2. **`Shop`**
+   - `ownerId` (`ObjectId` ref `'User'`, required)
+   - `name`, `category` (`'Kirana' | 'Dairy' | 'Bakery' | 'Medical' | 'Vegetables' | 'Other'`)
+   - `area`, `pincode`, `address`
+   - `isOpen` (Boolean, default `true`)
+   - `deliveryFee` (Number), `minOrder` (Number)
+
+3. **`Product`**
+   - `shopId` (`ObjectId` ref `'Shop'`, required)
+   - `name`, `price`, `unit` (e.g., `"1 kg"`, `"500 ml"`), `category`
+   - `inStock` (Boolean, default `true`)
+   - `imageUrl` (String, optional)
+
+4. **`Order`**
+   - `customerId` (`ObjectId` ref `'User'`)
+   - `shopId` (`ObjectId` ref `'Shop'`)
+   - `deliveryManId` (`ObjectId` ref `'User'`, nullable until assigned)
+   - `items`: array of `{ productId, name, price, qty }` (**snapshot** of name & price at order time!)
+   - `totalAmount` (calculated **on the server**, never trusted from frontend)
+   - `paymentMethod` (`'COD' | 'ONLINE'`), `cashCollected` (Boolean)
+   - `address`: `{ street, landmark, phone }`
+   - `status`: `'placed' | 'accepted' | 'packed' | 'out_for_delivery' | 'delivered' | 'cancelled'`
+   - `deliveryOtp` (4-digit string for delivery confirmation)
+
+### Key Design Rules to Remember
+- **Snapshot Pricing:** Copy `name` and `price` into `Order.items` so historical receipts never change when a shop updates prices later.
+- **Zero-Trust Pricing:** Frontend only sends `{ productId, qty }`. Backend fetches actual prices from MongoDB and calculates `totalAmount`.
+- **Single-Shop Cart:** One order = one shop = one shopkeeper's delivery man.
+
+---
+
+## 5. HTTP & REST API Cheat Sheet
+
+| Method | Meaning | Example Endpoint | Typical Success Code |
+| :--- | :--- | :--- | :--- |
+| `GET` | Read data | `GET /api/shops?pincode=302001` | `200 OK` |
+| `POST` | Create new record / action | `POST /api/orders` | `201 Created` |
+| `PATCH` | Partial update (one field) | `PATCH /api/products/:id/stock` | `200 OK` |
+| `PUT` | Full update | `PUT /api/shops/:id` | `200 OK` |
+| `DELETE` | Remove record | `DELETE /api/products/:id` | `200 OK` |
+
+**Common Error Codes:**
+- `400 Bad Request` → Missing/invalid user input (e.g., empty password, invalid phone)
+- `401 Unauthorized` → Not logged in / missing or expired JWT token
+- `403 Forbidden` → Logged in, but wrong role (e.g., customer trying to open shopkeeper route)
+- `404 Not Found` → Record ID or URL doesn't exist
+- `500 Internal Server Error` → Unexpected backend crash (always check terminal logs!)
+
+---
+
+## 6. Good Developer Habits (Checklist for Every Project)
+
+1. **Test Backend Routes Before Building UI:** Verify every API works (via HTTP requests) before writing React screens for it.
+2. **Never Leak Secrets:** Keep passwords, DB URLs, and JWT secrets in `.env` and list `.env` in `.gitignore`.
+3. **Separate Concerns:** Keep URLs (`routes/`), security checks (`middleware/`), logic (`controllers/`), and data shapes (`models/`) in separate files.
+4. **Always Validate User Input:** Check required fields and ownership (e.g., Shopkeeper A cannot edit Shopkeeper B's products!).
+5. **Commit Small & Clean:** Save working milestones in Git (`Phase 0`, `Phase 1`, etc.) and use branches (`feature/...`) when adding new features after launch.
+
+---
+
+## 7. Build Log
+- [x] **Phase 0:** Environment setup, Express `/api/health`, React + Vite `/api` proxy, renamed to **RationWala**, handbook created.
+- [x] **Phase 1:** MongoDB Atlas connection (`rationwala` DB), Mongoose models (`User`, `Shop`, `Product`, `Order`), JWT + bcrypt auth, RBAC middleware, and full Shop/Product/Order APIs verified end-to-end.
+- [ ] **Phase 2:** React Router, Tailwind CSS, Auth & Cart Context, Customer storefront.
+- [ ] **Phase 3:** Shopkeeper & Delivery Man dashboards.
+- [ ] **Phase 4:** Socket.io real-time alerts & Cloudinary product photos.
+- [ ] **Phase 5:** Validation, error handling, testing, GitHub + Railway live deployment.
+
+---
+
+## 8. Phase-by-Phase Study Notes (What Is Sufficient to Master)
+
+### Phase 0 Essentials (Foundations & Client-Server Connection)
+1. **Node.js & `npm`:** Node runs JS outside the browser; `npm` installs libraries from `package.json` into `node_modules/`. `"type": "module"` lets Node use `import/export`. `"scripts"` (`npm run dev`) are command shortcuts.
+2. **Environment Variables (`.env` + `dotenv`):** Store config/secrets (`PORT`, `CLIENT_URL`) in `.env`; `dotenv.config()` loads them into `process.env`.
+3. **Express Basics:** `const app = express()` creates the server. `app.use(...)` attaches middleware (`cors`, `express.json()`). `app.get('/api/health', (req, res) => ...)` handles requests (`req`) and sends responses (`res.json(...)`). `app.listen(PORT)` starts listening.
+4. **Ports, CORS & Vite Proxy:** React dev server runs on `:5173`; Express runs on `:5000`. Vite's `server.proxy` forwards `/api/*` from `:5173` to `:5000` so frontend calls `fetch('/api/health')` cleanly.
+5. **React Basics (`index.html`, `main.jsx`, `App.jsx`):** `index.html` has `<div id="root">`, `main.jsx` mounts `App`. JSX lets you write HTML-like tags with `{jsExpressions}`. `useState` stores UI data that re-renders on update; `useEffect(..., [])` runs once on mount to fetch backend data.
+6. **JSON & `fetch()`:** `fetch('/api/health')` makes an HTTP GET request, `.then(res => res.json())` parses JSON into a JS object, and `.catch(...)` handles errors.
+
+### Phase 1 Essentials (Database, REST APIs & Auth)
+1. **MongoDB & Mongoose:** Database → Collection → Document (JSON). Schemas enforce field rules (`required`, `unique`, `enum`), and `ObjectId` + `ref` link collections (e.g., delivery rider → `Shop`).
+2. **`async / await` + `try / catch`:** Database operations return Promises; `await` waits for results and `try/catch` prevents server crashes on bad input.
+3. **REST APIs:** `GET` (read), `POST` (create), `PATCH` (partial update), `DELETE` (remove) + standard status codes (`200`, `201`, `400`, `401`, `403`, `404`, `500`).
+4. **Backend Separation:** `routes/` (URLs) → `middleware/` (guards) → `controllers/` (logic) → `models/` (MongoDB).
+5. **Password Hashing (`bcryptjs`):** Hash on signup (`bcrypt.hash`), compare on login (`bcrypt.compare`) — never store plain-text passwords.
+6. **JWT & RBAC (`jsonwebtoken`):** Sign `{ userId, role }` on login; verify with `protect` middleware (`401` if invalid) and `authorize(...roles)` (`403` if wrong role).
+
+---
+
+## 9. Phase 1 Architecture, Flowchart & API Reference
+
+### Phase 1 System Design Chart
+```mermaid
+flowchart LR
+    Client["Client / React / API Caller"] -->|"HTTP + Bearer JWT"| Express["Express Server (:5000)"]
+    Express -->|"protect + authorize"| MW["Auth & Role Middleware"]
+    MW --> AuthR["/api/auth"]
+    MW --> ShopR["/api/shops"]
+    MW --> ProdR["/api/products"]
+    MW --> OrdR["/api/orders"]
+    AuthR --> Ctrl["Controllers (bcrypt, JWT, Price & OTP Logic)"]
+    ShopR --> Ctrl
+    ProdR --> Ctrl
+    OrdR --> Ctrl
+    Ctrl -->|"Mongoose ODM (Pool 20)"| Atlas["MongoDB Atlas (rationwala DB)"]
+```
+
+### Phase 1 Implemented API Endpoints
+- **Auth (`/api/auth`):**
+  - `POST /api/auth/register` — Public register (`customer` or `shopkeeper`)
+  - `POST /api/auth/login` — Login for any role (`phone` + `password` → JWT)
+  - `GET /api/auth/me` — Get current user (`protect`)
+  - `POST /api/auth/delivery-men` — Shopkeeper creates their own delivery rider (`protect`, `shopkeeper`)
+- **Shops (`/api/shops`):**
+  - `GET /api/shops` — Public browse (`?pincode=&area=&openOnly=true`)
+  - `GET /api/shops/:shopId` — Public shop details + product menu
+  - `POST /api/shops` — Shopkeeper creates shop (`protect`, `shopkeeper`)
+  - `GET /api/shops/mine` — Shopkeeper's own shop + delivery riders (`protect`, `shopkeeper`)
+  - `PATCH /api/shops/mine/toggle-open` — 1-tap Open/Closed switch (`protect`, `shopkeeper`)
+- **Products (`/api/products`):**
+  - `POST /api/products` — Add item (`protect`, `shopkeeper`)
+  - `PATCH /api/products/:productId` — Edit item (`protect`, `shopkeeper`, owner verified)
+  - `PATCH /api/products/:productId/toggle-stock` — 1-tap stock toggle (`protect`, `shopkeeper`, owner verified)
+  - `DELETE /api/products/:productId` — Remove item (`protect`, `shopkeeper`, owner verified)
+- **Orders (`/api/orders`):**
+  - `POST /api/orders` — Customer places single-shop order; server calculates prices + OTP (`protect`, `customer`)
+  - `GET /api/orders/my` — Customer order history (`protect`, `customer`)
+  - `GET /api/orders/shop` — Shopkeeper's shop orders (`protect`, `shopkeeper`)
+  - `PATCH /api/orders/:orderId/status` — Shopkeeper sets `accepted` / `packed` / `cancelled` (`protect`, `shopkeeper`)
+  - `PATCH /api/orders/:orderId/assign` — Shopkeeper assigns their own rider → `out_for_delivery` (`protect`, `shopkeeper`)
+  - `GET /api/orders/delivery` — Rider's assigned deliveries (`protect`, `delivery`)
+  - `PATCH /api/orders/:orderId/deliver` — Rider confirms 4-digit OTP + COD cash collected → `delivered` (`protect`, `delivery`)
