@@ -145,3 +145,18 @@ export async function createDeliveryMan(req, res) {
     return res.status(500).json({ message: 'Server error creating delivery man' });
   }
 }
+
+/**
+ * PATCH /api/auth/availability
+ * Allows a delivery rider to toggle their Available / Offline status.
+ */
+export async function toggleAvailability(req, res) {
+  try {
+    req.user.isAvailable = !req.user.isAvailable;
+    await req.user.save();
+    return res.json({ user: req.user });
+  } catch (error) {
+    console.error('Toggle availability error:', error);
+    return res.status(500).json({ message: 'Server error updating availability' });
+  }
+}

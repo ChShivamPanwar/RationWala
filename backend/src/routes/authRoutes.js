@@ -4,6 +4,7 @@ import {
   getMe,
   login,
   register,
+  toggleAvailability,
 } from '../controllers/authController.js';
 import { authorize, protect } from '../middleware/authMiddleware.js';
 
@@ -15,6 +16,7 @@ router.post('/login', login);
 
 // Protected routes (requires valid JWT)
 router.get('/me', protect, getMe);
+router.patch('/availability', protect, authorize('delivery'), toggleAvailability);
 
 // Shopkeeper-only route to register their own delivery rider
 router.post('/delivery-men', protect, authorize('shopkeeper'), createDeliveryMan);

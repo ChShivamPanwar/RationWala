@@ -138,7 +138,7 @@ We will store data in **4 MongoDB Collections** via Mongoose Schemas:
 - [x] **Phase 0:** Environment setup, Express `/api/health`, React + Vite `/api` proxy, renamed to **RationWala**, handbook created.
 - [x] **Phase 1:** MongoDB Atlas connection (`rationwala` DB), Mongoose models (`User`, `Shop`, `Product`, `Order`), JWT + bcrypt auth, RBAC middleware, and full Shop/Product/Order APIs verified end-to-end.
 - [x] **Phase 2:** React Router, Tailwind CSS, Auth & Cart Context, Customer storefront (`/`, `/shops/:shopId`, `/cart`, `/orders`, `/login`, `/register`).
-- [ ] **Phase 3:** Shopkeeper & Delivery Man dashboards.
+- [x] **Phase 3:** Shopkeeper Dashboard (`/shopkeeper`) & Delivery Man Panel (`/delivery`), rider availability toggle, and COD cash tracking.
 - [ ] **Phase 4:** Socket.io real-time alerts & Cloudinary product photos.
 - [ ] **Phase 5:** Validation, error handling, testing, GitHub + Railway live deployment.
 
@@ -169,6 +169,12 @@ We will store data in **4 MongoDB Collections** via Mongoose Schemas:
 4. **Role-Based Frontend Guards (`ProtectedRoute`):** Redirects logged-out users to `/login` and sends wrong-role users to their own dashboard (`/shopkeeper` or `/delivery`).
 5. **Single-Shop Cart Rule + `localStorage`:** Cart persists across refreshes and warns before mixing items from two different shops (since each shop uses its own delivery rider).
 6. **Tailwind CSS v4:** Utility classes (`flex`, `grid`, `rounded-2xl`, `bg-emerald-600`, `sm:grid-cols-2`) style mobile-first layouts directly in JSX.
+
+### Phase 3 Essentials (Role Dashboards, CRUD & Rider Dispatch)
+1. **Onboarding vs. Active Dashboard State:** If `GET /api/shops/mine` returns `404`, `ShopkeeperDashboardPage` renders the "Create Shop" form; once created, it switches to the 3-tab management dashboard.
+2. **Optimistic / Local Array Updates:** When toggling stock or editing/deleting a product, update the `products` React array with `.map(...)` or `.filter(...)` immediately from the API response without reloading the page.
+3. **Shopkeeper-Owned Fleet Rule:** `POST /api/auth/delivery-men` binds each rider to `shop._id`, and `PATCH /api/orders/:id/assign` checks `rider.shopId.equals(shop._id)` so shops never touch another shop's riders.
+4. **Rider Availability & COD Cash Ledger:** Riders toggle `isAvailable` (`PATCH /api/auth/availability`), and both panels sum `totalAmount` on delivered orders where `cashCollected === true` so shopkeepers know exactly how much cash each rider holds.
 
 ---
 
@@ -229,4 +235,17 @@ flowchart LR
     Contexts --> Axios["Axios Client + JWT Interceptor"]
     Axios -->|"Vite /api Proxy"| Express["Express API (:5000)"]
     Express --> Atlas["MongoDB Atlas (rationwala DB)"]
+```
+
+---
+
+## 11. Phase 3 Architecture & Multi-Role Flowchart
+
+### Phase 3 System Design Chart
+```mermaid
+flowchart LR
+    Customer["Customer (/ , /shops/:id , /cart , /orders)"] -->|"JWT (customer)"| API["Express API (:5000)"]
+    Shopkeeper["Shopkeeper Dashboard (/shopkeeper)"] -->|"JWT (shopkeeper)"| API
+    Delivery["Delivery Panel (/delivery)"] -->|"JWT (delivery)"| API
+    API -->|"Shop, Product, Order, User"| Atlas["MongoDB Atlas (RationWala DB)"]
 ```

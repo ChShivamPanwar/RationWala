@@ -5,11 +5,12 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import CartPage from './pages/CartPage.jsx';
 import CustomerOrdersPage from './pages/CustomerOrdersPage.jsx';
+import DeliveryDashboardPage from './pages/DeliveryDashboardPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
-import RoleStarterPage from './pages/RoleStarterPage.jsx';
 import ShopPage from './pages/ShopPage.jsx';
+import ShopkeeperDashboardPage from './pages/ShopkeeperDashboardPage.jsx';
 
 export default function App() {
   return (
@@ -38,7 +39,7 @@ export default function App() {
                   path="/shopkeeper"
                   element={
                     <ProtectedRoute allowedRoles={['shopkeeper']}>
-                      <RoleStarterPage role="shopkeeper" />
+                      <ShopkeeperDashboardPage />
                     </ProtectedRoute>
                   }
                 />
@@ -46,7 +47,7 @@ export default function App() {
                   path="/delivery"
                   element={
                     <ProtectedRoute allowedRoles={['delivery']}>
-                      <RoleStarterPage role="delivery" />
+                      <DeliveryDashboardPage />
                     </ProtectedRoute>
                   }
                 />

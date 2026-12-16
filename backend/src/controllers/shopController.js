@@ -48,11 +48,12 @@ export async function getMyShop(req, res) {
       return res.status(404).json({ message: 'Shop not created yet' });
     }
 
-    const deliveryMen = await User.find({ shopId: shop._id, role: 'delivery' }).select(
-      'name phone isAvailable createdAt'
-    );
+    const [deliveryMen, products] = await Promise.all([
+      User.find({ shopId: shop._id, role: 'delivery' }).select('name phone isAvailable createdAt'),
+      Product.find({ shopId: shop._id }).sort({ category: 1, name: 1 }),
+    ]);
 
-    return res.json({ shop, deliveryMen });
+    return res.json({ shop, deliveryMen, products });
   } catch (error) {
     console.error('Get my shop error:', error);
     return res.status(500).json({ message: 'Server error loading your shop' });
