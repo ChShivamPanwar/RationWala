@@ -134,6 +134,13 @@ export default function ShopPage() {
                 className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
               >
                 <div>
+                  {product.imageUrl && (
+                    <img
+                      src={product.imageUrl}
+                      alt={product.name}
+                      className="mb-3 h-36 w-full rounded-xl object-cover"
+                    />
+                  )}
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-xs text-slate-400">{product.category || 'General'}</span>
                     {!product.inStock && (

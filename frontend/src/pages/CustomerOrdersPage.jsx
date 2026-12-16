@@ -2,6 +2,7 @@ import { Phone, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
+import { useSocket } from '../context/SocketContext.jsx';
 
 const STEPS = ['placed', 'accepted', 'packed', 'out_for_delivery', 'delivered'];
 
@@ -15,6 +16,7 @@ const LABELS = {
 };
 
 export default function CustomerOrdersPage() {
+  const { socket } = useSocket();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,6 +37,19 @@ export default function CustomerOrdersPage() {
   useEffect(() => {
     loadOrders();
   }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    function handleOrderUpdated(updated) {
+      setOrders((prev) =>
+        prev.map((o) => (o._id === updated._id ? updated : o))
+      );
+    }
+
+    socket.on('order:updated', handleOrderUpdated);
+    return () => socket.off('order:updated', handleOrderUpdated);
+  }, [socket]);
 
   return (
     <div className="space-y-5">

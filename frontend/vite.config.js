@@ -6,10 +6,19 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Forward /api/* requests from React (:5173) to Express (:5000)
+    // Forward API, uploaded images, and Socket.io WebSocket traffic to Express (:5000)
     proxy: {
       '/api': {
         target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+      '/uploads': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+      '/socket.io': {
+        target: 'http://localhost:5000',
+        ws: true,
         changeOrigin: true,
       },
     },

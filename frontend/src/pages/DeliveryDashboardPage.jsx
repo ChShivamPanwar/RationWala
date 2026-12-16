@@ -2,9 +2,12 @@ import { CheckCircle2, MapPin, Phone, RefreshCw, ShieldCheck, Store, Truck } fro
 import { useEffect, useState } from 'react';
 import api, { getErrorMessage } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useSocket } from '../context/SocketContext.jsx';
+import { playOrderChime } from '../utils/sound.js';
 
 export default function DeliveryDashboardPage() {
   const { user } = useAuth();
+  const { socket } = useSocket();
 
   const [isAvailable, setIsAvailable] = useState(Boolean(user?.isAvailable));
   const [orders, setOrders] = useState([]);
@@ -30,6 +33,34 @@ export default function DeliveryDashboardPage() {
   useEffect(() => {
     loadDeliveries();
   }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    function upsertOrder(incoming, isNewAssignment) {
+      if (isNewAssignment) {
+        playOrderChime();
+        setNotice('New delivery assigned by your shopkeeper!');
+        setTimeout(() => setNotice(''), 4000);
+      }
+      setOrders((prev) => {
+        const exists = prev.some((o) => o._id === incoming._id);
+        return exists
+          ? prev.map((o) => (o._id === incoming._id ? incoming : o))
+          : [incoming, ...prev];
+      });
+    }
+
+    const onAssigned = (order) => upsertOrder(order, true);
+    const onUpdated = (order) => upsertOrder(order, false);
+
+    socket.on('order:assigned', onAssigned);
+    socket.on('order:updated', onUpdated);
+    return () => {
+      socket.off('order:assigned', onAssigned);
+      socket.off('order:updated', onUpdated);
+    };
+  }, [socket]);
 
   async function handleToggleAvailability() {
     setError('');

@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  ImagePlus,
   Package,
   Plus,
   RefreshCw,
@@ -11,6 +12,8 @@ import {
 import { useEffect, useState } from 'react';
 import api, { getErrorMessage } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useSocket } from '../context/SocketContext.jsx';
+import { playOrderChime } from '../utils/sound.js';
 
 const CATEGORIES = ['Kirana', 'Dairy', 'Bakery', 'Medical', 'Vegetables', 'Other'];
 
@@ -25,6 +28,7 @@ const STATUS_BADGE = {
 
 export default function ShopkeeperDashboardPage() {
   const { user } = useAuth();
+  const { socket } = useSocket();
 
   const [shop, setShop] = useState(null);
   const [products, setProducts] = useState([]);
@@ -53,7 +57,9 @@ export default function ShopkeeperDashboardPage() {
     price: '',
     unit: '',
     category: 'General',
+    imageUrl: '',
   });
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   // Inline product editing state
   const [editingProductId, setEditingProductId] = useState(null);
@@ -91,9 +97,33 @@ export default function ShopkeeperDashboardPage() {
     loadDashboard();
   }, []);
 
+  useEffect(() => {
+    if (!socket) return;
+
+    function handleNewOrder(newOrder) {
+      playOrderChime();
+      flashNotice(`New order received from ${newOrder.customerId?.name || 'a customer'}!`);
+      setOrders((prev) => {
+        if (prev.some((o) => o._id === newOrder._id)) return prev;
+        return [newOrder, ...prev];
+      });
+    }
+
+    function handleUpdatedOrder(updated) {
+      setOrders((prev) => prev.map((o) => (o._id === updated._id ? updated : o)));
+    }
+
+    socket.on('order:new', handleNewOrder);
+    socket.on('order:updated', handleUpdatedOrder);
+    return () => {
+      socket.off('order:new', handleNewOrder);
+      socket.off('order:updated', handleUpdatedOrder);
+    };
+  }, [socket]);
+
   function flashNotice(msg) {
     setNotice(msg);
-    setTimeout(() => setNotice(''), 3000);
+    setTimeout(() => setNotice(''), 3500);
   }
 
   async function handleCreateShop(e) {
@@ -105,6 +135,7 @@ export default function ShopkeeperDashboardPage() {
         deliveryFee: Number(shopForm.deliveryFee) || 0,
         minOrder: Number(shopForm.minOrder) || 0,
       });
+      socket?.emit('shop:join');
       await loadDashboard();
       flashNotice('Shop registered! Now add products and your delivery rider.');
     } catch (err) {
@@ -123,6 +154,25 @@ export default function ShopkeeperDashboardPage() {
     }
   }
 
+  async function handleImageUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setError('');
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      const res = await api.post('/uploads/product-image', formData);
+      setProductForm((f) => ({ ...f, imageUrl: res.data.imageUrl }));
+      flashNotice('Photo uploaded! Click Add Item to save.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not upload photo'));
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
   async function handleAddProduct(e) {
     e.preventDefault();
     setError('');
@@ -132,7 +182,7 @@ export default function ShopkeeperDashboardPage() {
         price: Number(productForm.price),
       });
       setProducts((prev) => [...prev, res.data.product]);
-      setProductForm({ name: '', price: '', unit: '', category: 'General' });
+      setProductForm({ name: '', price: '', unit: '', category: 'General', imageUrl: '' });
       flashNotice('Product added to catalog');
     } catch (err) {
       setError(getErrorMessage(err, 'Could not add product'));
@@ -656,11 +706,39 @@ export default function ShopkeeperDashboardPage() {
             />
             <button
               type="submit"
-              className="flex items-center justify-center gap-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 sm:col-span-2"
+              disabled={uploadingImage}
+              className="flex items-center justify-center gap-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 sm:col-span-2"
             >
               <Plus className="h-4 w-4" />
               Add Item
             </button>
+
+            <div className="flex flex-wrap items-center gap-3 sm:col-span-12">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                <ImagePlus className="h-4 w-4 text-emerald-700" />
+                <span>{uploadingImage ? 'Uploading...' : 'Upload Photo (Optional)'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className="hidden"
+                />
+              </label>
+              <input
+                type="text"
+                placeholder="Or paste image URL (optional)"
+                value={productForm.imageUrl}
+                onChange={(e) => setProductForm((f) => ({ ...f, imageUrl: e.target.value }))}
+                className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+              />
+              {productForm.imageUrl && (
+                <img
+                  src={productForm.imageUrl}
+                  alt="Preview"
+                  className="h-9 w-9 rounded-lg border border-slate-200 object-cover"
+                />
+              )}
+            </div>
           </form>
 
           {products.length === 0 ? (
@@ -716,16 +794,25 @@ export default function ShopkeeperDashboardPage() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-slate-900">
-                          {product.name}{' '}
-                          <span className="text-xs font-normal text-slate-500">
-                            ({product.unit})
-                          </span>
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {product.category || 'General'} • <strong>₹{product.price}</strong>
-                        </p>
+                      <div className="flex items-center gap-3">
+                        {product.imageUrl && (
+                          <img
+                            src={product.imageUrl}
+                            alt={product.name}
+                            className="h-12 w-12 rounded-xl border border-slate-200 object-cover"
+                          />
+                        )}
+                        <div>
+                          <p className="font-semibold text-slate-900">
+                            {product.name}{' '}
+                            <span className="text-xs font-normal text-slate-500">
+                              ({product.unit})
+                            </span>
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {product.category || 'General'} • <strong>₹{product.price}</strong>
+                          </p>
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-2">

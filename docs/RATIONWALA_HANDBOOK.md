@@ -139,7 +139,7 @@ We will store data in **4 MongoDB Collections** via Mongoose Schemas:
 - [x] **Phase 1:** MongoDB Atlas connection (`rationwala` DB), Mongoose models (`User`, `Shop`, `Product`, `Order`), JWT + bcrypt auth, RBAC middleware, and full Shop/Product/Order APIs verified end-to-end.
 - [x] **Phase 2:** React Router, Tailwind CSS, Auth & Cart Context, Customer storefront (`/`, `/shops/:shopId`, `/cart`, `/orders`, `/login`, `/register`).
 - [x] **Phase 3:** Shopkeeper Dashboard (`/shopkeeper`) & Delivery Man Panel (`/delivery`), rider availability toggle, and COD cash tracking.
-- [ ] **Phase 4:** Socket.io real-time alerts & Cloudinary product photos.
+- [x] **Phase 4:** Socket.io real-time order alerts + chime, live progress updates, and Multer product image uploads.
 - [ ] **Phase 5:** Validation, error handling, testing, GitHub + Railway live deployment.
 
 ---
@@ -175,6 +175,12 @@ We will store data in **4 MongoDB Collections** via Mongoose Schemas:
 2. **Optimistic / Local Array Updates:** When toggling stock or editing/deleting a product, update the `products` React array with `.map(...)` or `.filter(...)` immediately from the API response without reloading the page.
 3. **Shopkeeper-Owned Fleet Rule:** `POST /api/auth/delivery-men` binds each rider to `shop._id`, and `PATCH /api/orders/:id/assign` checks `rider.shopId.equals(shop._id)` so shops never touch another shop's riders.
 4. **Rider Availability & COD Cash Ledger:** Riders toggle `isAvailable` (`PATCH /api/auth/availability`), and both panels sum `totalAmount` on delivered orders where `cashCollected === true` so shopkeepers know exactly how much cash each rider holds.
+
+### Phase 4 Essentials (Real-Time WebSockets & File Uploads)
+1. **HTTP Server + Socket.io (`http.createServer(app)`):** Express alone handles HTTP request/response. Wrapping `app` inside Node's `http.createServer(app)` lets Socket.io share port `5000` for persistent two-way WebSocket connections.
+2. **Socket.io JWT Middleware & Rooms:** Clients send `auth: { token }` on connect. The server verifies the JWT once and places each user into private rooms (`user:<id>`, `shop:<id>`, `delivery:<id>`), so Shop A never hears Shop B's orders.
+3. **Cleanup in `useEffect` (`socket.off`):** Always remove event listeners in React's `useEffect` cleanup (`return () => socket.off(...)`) so alerts don't fire twice.
+4. **File Uploads (`FormData` + `multer`):** Browser sends images as `multipart/form-data` (not JSON). `multer` saves validated image files (`<= 3 MB`, JPG/PNG/WebP/GIF) to `backend/uploads/`, and `express.static` serves `/uploads/<filename>`.
 
 ---
 
@@ -248,4 +254,19 @@ flowchart LR
     Shopkeeper["Shopkeeper Dashboard (/shopkeeper)"] -->|"JWT (shopkeeper)"| API
     Delivery["Delivery Panel (/delivery)"] -->|"JWT (delivery)"| API
     API -->|"Shop, Product, Order, User"| Atlas["MongoDB Atlas (RationWala DB)"]
+```
+
+---
+
+## 12. Phase 4 Architecture & Real-Time Flow
+
+### Phase 4 System Design Chart
+```mermaid
+flowchart LR
+    React["React App + SocketContext (:5173)"] -->|"HTTP + Multipart Uploads"| Vite["Vite Proxy (/api, /uploads, /socket.io)"]
+    React <-->|"WebSocket (JWT Auth)"| Vite
+    Vite <-->|"Port 5000"| Server["Node httpServer (Express + Socket.io)"]
+    Server -->|"Rooms: user, shop, delivery"| React
+    Server -->|"Multer Disk Storage"| Uploads["backend/uploads/"]
+    Server -->|"Mongoose"| Atlas["MongoDB Atlas (RationWala DB)"]
 ```

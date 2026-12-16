@@ -2,10 +2,12 @@ import { LogOut, ShoppingBag, ShoppingCart, Store, Truck, User } from 'lucide-re
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useSocket } from '../context/SocketContext.jsx';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { itemsCount } = useCart();
+  const { connected } = useSocket();
   const navigate = useNavigate();
 
   function handleLogout() {
@@ -21,6 +23,21 @@ export default function Navbar() {
             <Store className="h-5 w-5" />
           </span>
           <span>RationWala</span>
+          {user && (
+            <span
+              title={connected ? 'Live real-time updates connected' : 'Connecting live updates...'}
+              className={`ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                connected ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  connected ? 'bg-emerald-500' : 'bg-slate-400'
+                }`}
+              />
+              {connected ? 'Live' : 'Sync'}
+            </span>
+          )}
         </Link>
 
         <nav className="flex items-center gap-3 text-sm font-medium">

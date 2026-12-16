@@ -4,6 +4,39 @@ import Shop from '../models/Shop.js';
 import User from '../models/User.js';
 
 /**
+ * Populates order references and emits real-time updates to involved rooms.
+ */
+async function emitOrderEvent(req, order, eventName = 'order:updated') {
+  const io = req.app.get('io');
+  if (!io) return;
+
+  const populated = await Order.findById(order._id)
+    .populate('shopId', 'name phone area address')
+    .populate('customerId', 'name phone')
+    .populate('deliveryManId', 'name phone');
+
+  if (!populated) return;
+
+  const shopId = populated.shopId?._id || order.shopId;
+  const customerId = populated.customerId?._id || order.customerId;
+  const deliveryManId = populated.deliveryManId?._id || order.deliveryManId;
+
+  if (eventName === 'order:new') {
+    io.to(`shop:${shopId}`).emit('order:new', populated);
+    return;
+  }
+
+  io.to(`shop:${shopId}`).emit('order:updated', populated);
+  io.to(`user:${customerId}`).emit('order:updated', populated);
+  if (deliveryManId) {
+    io.to(`delivery:${deliveryManId}`).emit(
+      eventName === 'order:assigned' ? 'order:assigned' : 'order:updated',
+      populated
+    );
+  }
+}
+
+/**
  * POST /api/orders
  * Customer places a single-shop order. Prices are verified on the server from MongoDB.
  */
@@ -23,7 +56,6 @@ export async function createOrder(req, res) {
       return res.status(400).json({ message: 'This shop is currently closed' });
     }
 
-    // Fetch all requested products belonging to this shop in one DB query
     const productIds = items.map((i) => i.productId);
     const dbProducts = await Product.find({ _id: { $in: productIds }, shopId: shop._id });
     const productMap = new Map(dbProducts.map((p) => [p._id.toString(), p]));
@@ -78,6 +110,7 @@ export async function createOrder(req, res) {
       deliveryOtp,
     });
 
+    await emitOrderEvent(req, order, 'order:new');
     return res.status(201).json({ order });
   } catch (error) {
     if (error.name === 'ValidationError') {
@@ -150,6 +183,7 @@ export async function updateOrderStatus(req, res) {
 
     order.status = status;
     await order.save();
+    await emitOrderEvent(req, order, 'order:updated');
     return res.json({ order });
   } catch (error) {
     console.error('Update order status error:', error);
@@ -185,6 +219,7 @@ export async function assignDeliveryMan(req, res) {
     order.deliveryManId = rider._id;
     order.status = 'out_for_delivery';
     await order.save();
+    await emitOrderEvent(req, order, 'order:assigned');
 
     return res.json({ order });
   } catch (error) {
@@ -233,6 +268,7 @@ export async function markOrderDelivered(req, res) {
       order.cashCollected = cashCollected !== undefined ? Boolean(cashCollected) : true;
     }
     await order.save();
+    await emitOrderEvent(req, order, 'order:updated');
 
     return res.json({ order });
   } catch (error) {
