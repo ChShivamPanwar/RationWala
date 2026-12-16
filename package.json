@@ -1,0 +1,15 @@
+{
+  "name": "rationwala",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RationWala - Hyperlocal MERN delivery app connecting local shops, their own delivery riders, and neighborhood customers.",
+  "scripts": {
+    "build": "npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build",
+    "start": "node backend/server.js",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

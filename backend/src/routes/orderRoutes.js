@@ -9,6 +9,7 @@ import {
   updateOrderStatus,
 } from '../controllers/orderController.js';
 import { authorize, protect } from '../middleware/authMiddleware.js';
+import { validateObjectId } from '../middleware/errorMiddleware.js';
 
 const router = express.Router();
 
@@ -18,11 +19,11 @@ router.get('/my', protect, authorize('customer'), getMyOrders);
 
 // Shopkeeper routes
 router.get('/shop', protect, authorize('shopkeeper'), getShopOrders);
-router.patch('/:orderId/status', protect, authorize('shopkeeper'), updateOrderStatus);
-router.patch('/:orderId/assign', protect, authorize('shopkeeper'), assignDeliveryMan);
+router.patch('/:orderId/status', validateObjectId('orderId'), protect, authorize('shopkeeper'), updateOrderStatus);
+router.patch('/:orderId/assign', validateObjectId('orderId'), protect, authorize('shopkeeper'), assignDeliveryMan);
 
 // Delivery man routes
 router.get('/delivery', protect, authorize('delivery'), getDeliveryOrders);
-router.patch('/:orderId/deliver', protect, authorize('delivery'), markOrderDelivered);
+router.patch('/:orderId/deliver', validateObjectId('orderId'), protect, authorize('delivery'), markOrderDelivered);
 
 export default router;

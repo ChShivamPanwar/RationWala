@@ -140,7 +140,7 @@ We will store data in **4 MongoDB Collections** via Mongoose Schemas:
 - [x] **Phase 2:** React Router, Tailwind CSS, Auth & Cart Context, Customer storefront (`/`, `/shops/:shopId`, `/cart`, `/orders`, `/login`, `/register`).
 - [x] **Phase 3:** Shopkeeper Dashboard (`/shopkeeper`) & Delivery Man Panel (`/delivery`), rider availability toggle, and COD cash tracking.
 - [x] **Phase 4:** Socket.io real-time order alerts + chime, live progress updates, and Multer product image uploads.
-- [ ] **Phase 5:** Validation, error handling, testing, GitHub + Railway live deployment.
+- [x] **Phase 5:** Production hardening (ObjectId validation, centralized error handler, security headers, unified React `dist/` serving, `railway.json`), handbook & README finalized.
 
 ---
 
@@ -181,6 +181,12 @@ We will store data in **4 MongoDB Collections** via Mongoose Schemas:
 2. **Socket.io JWT Middleware & Rooms:** Clients send `auth: { token }` on connect. The server verifies the JWT once and places each user into private rooms (`user:<id>`, `shop:<id>`, `delivery:<id>`), so Shop A never hears Shop B's orders.
 3. **Cleanup in `useEffect` (`socket.off`):** Always remove event listeners in React's `useEffect` cleanup (`return () => socket.off(...)`) so alerts don't fire twice.
 4. **File Uploads (`FormData` + `multer`):** Browser sends images as `multipart/form-data` (not JSON). `multer` saves validated image files (`<= 3 MB`, JPG/PNG/WebP/GIF) to `backend/uploads/`, and `express.static` serves `/uploads/<filename>`.
+
+### Phase 5 Essentials (Production Hardening & Cloud Deployment)
+1. **Single-Service Production Build:** In production, `npm run build` compiles `frontend/dist` and `node backend/server.js` serves both the API (`/api/*`), WebSockets (`/socket.io`), uploads (`/uploads`), and React SPA fallback (`/{*splat}` → `index.html`) from one URL — eliminating cross-origin issues.
+2. **Path Resolution (`fileURLToPath`):** Using `path.dirname(fileURLToPath(import.meta.url))` guarantees `.env`, `uploads/`, and `frontend/dist/` resolve accurately no matter which folder you start `node` from.
+3. **Validation & Error Middleware:** `validateObjectId` rejects malformed IDs (`400`) before Mongoose throws `CastError`; `errorHandler` hides internal stack traces when `NODE_ENV=production`.
+4. **Graceful Shutdown (`SIGTERM`):** Closing `httpServer` and `mongoose.connection` cleanly avoids dropped requests during Railway deploys.
 
 ---
 
@@ -269,4 +275,17 @@ flowchart LR
     Server -->|"Rooms: user, shop, delivery"| React
     Server -->|"Multer Disk Storage"| Uploads["backend/uploads/"]
     Server -->|"Mongoose"| Atlas["MongoDB Atlas (RationWala DB)"]
+```
+
+---
+
+## 13. Phase 5 Production & Deployment Architecture
+
+### Phase 5 System Design Chart
+```mermaid
+flowchart LR
+    Phone["Customer / Shopkeeper / Rider Phone (HTTPS)"] --> Railway["Railway App (Node.js + Express + Socket.io)"]
+    Railway -->|"Static React Bundle"| Dist["frontend/dist (Vite Build)"]
+    Railway -->|"API & WebSockets"| Logic["Auth, Shop, Product, Order & Upload Routes"]
+    Logic -->|"TLS (MONGO_URI)"| Atlas["MongoDB Atlas Cloud (RationWala Cluster)"]
 ```

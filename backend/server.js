@@ -1,10 +1,13 @@
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { connectDB } from './src/config/db.js';
+import { apiNotFound, errorHandler } from './src/middleware/errorMiddleware.js';
 import authRoutes from './src/routes/authRoutes.js';
 import orderRoutes from './src/routes/orderRoutes.js';
 import productRoutes from './src/routes/productRoutes.js';
@@ -12,25 +15,36 @@ import shopRoutes from './src/routes/shopRoutes.js';
 import uploadRoutes from './src/routes/uploadRoutes.js';
 import { initSocket } from './src/socket/socket.js';
 
-// 1. Load variables from .env into process.env
-dotenv.config();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// 1. Load backend/.env if present (production hosts like Railway inject env vars directly)
+dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 // 2. Create Express app + HTTP server (required so Socket.io can share the same port)
 const app = express();
+app.disable('x-powered-by');
 const httpServer = http.createServer(app);
 const io = initSocket(httpServer);
 app.set('io', io);
 
-// 3. Middleware: runs on incoming requests before routes
+// 3. Security headers & CORS
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: process.env.NODE_ENV === 'production' ? true : allowedOrigin,
   })
 );
-app.use(express.json()); // Parses incoming JSON payloads (req.body)
+app.use(express.json({ limit: '1mb' }));
 
 // Serve uploaded product images publicly at /uploads/<filename>
-app.use('/uploads', express.static(path.resolve('uploads')));
+app.use('/uploads', express.static(path.resolve(__dirname, 'uploads')));
 
 // 4. Health-check route (reports both server and MongoDB status)
 app.get('/api/health', (_req, res) => {
@@ -39,6 +53,7 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     message: 'RationWala Backend is running!',
     database: dbReady ? 'connected' : 'not_connected',
+    env: process.env.NODE_ENV || 'development',
     timestamp: new Date().toISOString(),
   });
 });
@@ -51,11 +66,21 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/uploads', uploadRoutes);
 
 // 6. Fallback 404 for unknown API routes
-app.use('/api', (_req, res) => {
-  res.status(404).json({ message: 'API route not found' });
-});
+app.use('/api', apiNotFound);
 
-// 7. Connect to MongoDB Atlas, then start listening on HTTP + Socket.io
+// 7. Serve built React frontend in production (or whenever frontend/dist exists)
+const frontendDistDir = path.resolve(__dirname, '../frontend/dist');
+if (fs.existsSync(path.join(frontendDistDir, 'index.html'))) {
+  app.use(express.static(frontendDistDir));
+  app.get('/{*splat}', (_req, res) => {
+    res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+}
+
+// 8. Centralized error handler
+app.use(errorHandler);
+
+// 9. Connect to MongoDB Atlas, then start listening on HTTP + Socket.io
 const PORT = process.env.PORT || 5000;
 
 connectDB().then(() => {
@@ -63,3 +88,13 @@ connectDB().then(() => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
 });
+
+// Graceful shutdown for clean restarts on cloud hosts (Railway)
+function shutdown() {
+  httpServer.close(async () => {
+    await mongoose.connection.close();
+    process.exit(0);
+  });
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

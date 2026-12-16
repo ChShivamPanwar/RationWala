@@ -7,6 +7,7 @@ import {
   toggleShopOpen,
 } from '../controllers/shopController.js';
 import { authorize, protect } from '../middleware/authMiddleware.js';
+import { validateObjectId } from '../middleware/errorMiddleware.js';
 
 const router = express.Router();
 
@@ -17,6 +18,6 @@ router.patch('/mine/toggle-open', protect, authorize('shopkeeper'), toggleShopOp
 
 // Public customer browse routes
 router.get('/', listShops);
-router.get('/:shopId', getShopById);
+router.get('/:shopId', validateObjectId('shopId'), getShopById);
 
 export default router;
