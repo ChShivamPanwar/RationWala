@@ -1,4 +1,5 @@
-import { LogOut, ShoppingBag, ShoppingCart, Store, Truck, User } from 'lucide-react';
+import { Download, LogOut, ShoppingBag, ShoppingCart, Store, Truck, User } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
@@ -9,6 +10,24 @@ export default function Navbar() {
   const { itemsCount } = useCart();
   const { connected } = useSocket();
   const navigate = useNavigate();
+  const [installPrompt, setInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    function handleBeforeInstall(e) {
+      e.preventDefault();
+      setInstallPrompt(e);
+    }
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+  }, []);
+
+  async function handleInstallApp() {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  }
 
   function handleLogout() {
     logout();
@@ -40,7 +59,18 @@ export default function Navbar() {
           )}
         </Link>
 
-        <nav className="flex items-center gap-3 text-sm font-medium">
+        <nav className="flex items-center gap-2 sm:gap-3 text-sm font-medium">
+          {installPrompt && (
+            <button
+              type="button"
+              onClick={handleInstallApp}
+              className="flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Install App</span>
+            </button>
+          )}
+
           {(!user || user.role === 'customer') && (
             <>
               <Link

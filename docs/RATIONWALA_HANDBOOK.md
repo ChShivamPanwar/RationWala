@@ -187,6 +187,8 @@ We will store data in **4 MongoDB Collections** via Mongoose Schemas:
 2. **Path Resolution (`fileURLToPath`):** Using `path.dirname(fileURLToPath(import.meta.url))` guarantees `.env`, `uploads/`, and `frontend/dist/` resolve accurately no matter which folder you start `node` from.
 3. **Validation & Error Middleware:** `validateObjectId` rejects malformed IDs (`400`) before Mongoose throws `CastError`; `errorHandler` hides internal stack traces when `NODE_ENV=production`.
 4. **Graceful Shutdown (`SIGTERM`):** Closing `httpServer` and `mongoose.connection` cleanly avoids dropped requests during Railway deploys.
+5. **Cloudinary Cloud Images + Local Fallback (`uploadRoutes.js`):** Checks if `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` exist; if yes, streams uploads to Cloudinary (`rationwala/products`); if not, falls back to local `backend/uploads/`.
+6. **Installable PWA (`manifest.webmanifest`, `sw.js`, PNG Icons):** `manifest.webmanifest` defines RationWala's name, theme color (`#059669`), `standalone` display mode, and `192px`/`512px` icons; `sw.js` caches the app shell while keeping `/api`, `/socket.io`, and `/uploads` live network-only; `Navbar.jsx` captures `beforeinstallprompt` for a 1-tap **Install App** button.
 
 ---
 
@@ -287,5 +289,6 @@ flowchart LR
     Phone["Customer / Shopkeeper / Rider Phone (HTTPS)"] --> Railway["Railway App (Node.js + Express + Socket.io)"]
     Railway -->|"Static React Bundle"| Dist["frontend/dist (Vite Build)"]
     Railway -->|"API & WebSockets"| Logic["Auth, Shop, Product, Order & Upload Routes"]
+    Logic -->|"Product Images"| Cloud["Cloudinary CDN (or local /uploads fallback)"]
     Logic -->|"TLS (MONGO_URI)"| Atlas["MongoDB Atlas Cloud (RationWala Cluster)"]
 ```
