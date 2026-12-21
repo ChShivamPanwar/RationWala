@@ -28,27 +28,51 @@ Think of a MERN app as a **Restaurant**:
 
 ---
 
-## 3. Current Codebase Map (Phase 0 — Built & Verified)
+## 3. Complete Codebase Map (All Files Built & Live)
 
 ```text
 MERN PROJECT/
-├── .gitignore                 # Keeps node_modules/, .env, dist/, logs out of GitHub
-├── README.md                  # Public project summary for GitHub
+├── .gitignore                        # Keeps node_modules/, .env, dist/, logs out of GitHub
+├── package.json                      # Root scripts: npm run build, npm start, dev:backend, dev:frontend
+├── railway.json                      # Railway build/start + /api/health check config
+├── README.md                         # Portfolio project summary for GitHub
 ├── docs/
-│   └── RATIONWALA_HANDBOOK.md # This living study & architecture guide
+│   └── RATIONWALA_HANDBOOK.md        # Complete architecture, study notes, and build log
 ├── backend/
-│   ├── .env                   # Real local config (PORT=5000, CLIENT_URL=http://localhost:5173)
-│   ├── .env.example           # Safe template showing required env variable names
-│   ├── .gitignore             # Backend-specific ignore rules
-│   ├── package.json           # Dependencies (express, cors, dotenv) & scripts (dev, start)
-│   └── server.js              # Entry point: loads .env, sets CORS + JSON parser, exposes GET /api/health
+│   ├── .env                          # Local secrets (PORT, MONGO_URI, JWT_SECRET, Cloudinary)
+│   ├── .env.example                  # Safe template showing required/optional env variables
+│   ├── .gitignore                    # Ignores node_modules/, .env, uploads/
+│   ├── package.json                  # Express 5, Mongoose, Socket.io, Multer, Cloudinary, bcryptjs, JWT
+│   ├── server.js                     # Unified production + dev HTTP/Socket.io server & React SPA host
+│   └── src/
+│       ├── config/db.js              # MongoDB Atlas connection pool + fast fail timeout
+│       ├── middleware/
+│       │   ├── authMiddleware.js     # protect (JWT check) & authorize(...roles) RBAC guard
+│       │   └── errorMiddleware.js    # validateObjectId, apiNotFound, centralized errorHandler
+│       ├── models/                   # User.js, Shop.js, Product.js, Order.js
+│       ├── controllers/              # authController, shopController, productController, orderController
+│       ├── routes/                   # authRoutes, shopRoutes, productRoutes, orderRoutes, uploadRoutes
+│       └── socket/socket.js          # JWT-authenticated Socket.io private rooms (user, shop, delivery)
 └── frontend/
-    ├── index.html             # HTML shell with <title>RationWala</title> and <div id="root">
-    ├── package.json           # Dependencies (react, react-dom) & Vite 6 dev tools
-    ├── vite.config.js         # Proxies /api/* requests from :5173 to Express on :5000
+    ├── index.html                    # Playfair Display + Plus Jakarta Sans fonts, dark theme, PWA manifest
+    ├── package.json                  # React 19, Vite 6, Tailwind CSS v4, Router, Axios, Socket.io Client
+    ├── vite.config.js                # Tailwind plugin + dev proxy (/api, /uploads, /socket.io)
+    ├── public/
+    │   ├── manifest.webmanifest      # Standalone PWA config
+    │   ├── sw.js                     # Network-first app-shell Service Worker
+    │   ├── favicon.svg               # SVG vector icon
+    │   ├── icon-192.png              # 192x192 PNG app icon
+    │   └── icon-512.png              # 512x512 PNG app icon
     └── src/
-        ├── main.jsx           # Mounts React App inside #root
-        └── App.jsx            # Calls GET /api/health via useEffect and renders connection status
+        ├── main.jsx                  # Mounts React + registers /sw.js
+        ├── index.css                 # Tailwind v4 + Playfair/Jakarta font tokens + animations
+        ├── App.jsx                   # Routes, radial spotlight, Navbar, CartDrawer, footer
+        ├── api/client.js             # Axios instance + Bearer JWT interceptor + error helper
+        ├── utils/sound.js            # Web Audio API 2-tone chime alert
+        ├── context/                  # AuthContext.jsx, CartContext.jsx, SocketContext.jsx
+        ├── components/               # Navbar.jsx, CartDrawer.jsx, ProtectedRoute.jsx
+        └── pages/                    # HomePage, ShopPage, CartPage, CustomerOrdersPage,
+                                      # LoginPage, RegisterPage, ShopkeeperDashboardPage, DeliveryDashboardPage
 ```
 
 ### Phase 0 Architecture & Flow
@@ -292,3 +316,31 @@ flowchart LR
     Logic -->|"Product Images"| Cloud["Cloudinary CDN (or local /uploads fallback)"]
     Logic -->|"TLS (MONGO_URI)"| Atlas["MongoDB Atlas Cloud (RationWala Cluster)"]
 ```
+
+---
+
+## 14. Post-Launch Upgrades, Live URL & Complete Commit History (Through Today)
+
+### Live Production Environment
+- **Live URL:** `https://rationwala-app-production.up.railway.app`
+- **GitHub Repository:** `https://github.com/ChShivamPanwar/RationWala` (`main` branch auto-deploys via Railway)
+- **Database:** MongoDB Atlas `Rationwala` cluster (`Project 0`, `0.0.0.0/0` cloud access enabled)
+- **Auth & Image Storage:** JWT (`jsonwebtoken`) + `bcryptjs` + `multer` with optional **Cloudinary** cloud upload (automatic fallback to `/uploads` locally)
+- **Installable PWA:** Standalone Chrome/Android install via `manifest.webmanifest`, `sw.js`, and 192px/512px PNG icons
+
+### UI Design System (Dark Editorial Edition)
+- **Palette:** Obsidian background (`#0A0A0B`), elevated cards (`#141417`), crisp dark inputs (`#1A1A1F`), warm ivory text (`#F5F2EB`), muted stone (`#9E9A90`), champagne gold accent (`#D4AF37`), and emerald (`#10B981`) for `Open` / `Live` / `Delivered` states.
+- **Typography:** `Playfair Display` (`font-serif`) for editorial headlines & shop names; `Plus Jakarta Sans` (`font-sans`) for sharp UI controls, forms, prices, and OTP badges.
+- **Interactive Additions:** Slide-over `CartDrawer`, home category filter strip, in-shop live product search, and live `Socket.io` chime + status progress bar.
+
+### Complete Git Commit Log
+1. `3b53017` — Phase 0 & Phase 1: RationWala setup, Atlas models, JWT auth, and Shop/Product/Order APIs
+2. `dd29e67` — Phase 2: Tailwind, React Router, Auth & Cart Context, and RationWala Customer Storefront
+3. `252b672` — Phase 3: RationWala Shopkeeper Dashboard, Delivery Panel, and Rider Availability
+4. `eeccdba` — Phase 4: RationWala Socket.io real-time order alerts and Multer image uploads
+5. `29432ea` — Phase 5: RationWala production hardening, unified build, and Railway config
+6. `c6adeb7` — Add Cloudinary cloud uploads with local fallback and installable PWA support
+7. `c74ec01` — Redesign RationWala with Maison Lune dark editorial UI and slide-over bag drawer
+
+### Scaling Path for Future Growth (When Traffic Hits 10,000+ Users)
+1. **Database Indexes** *(Already started on `Shop.pincode`)* → **CDN/Cloudinary** *(Already wired)* → **Redis Cache** (cache `GET /api/shops?pincode=...` & invalidate on shop toggle) → **Vertical Scaling** (more CPU/RAM) → **Load Balancer + Horizontal Scaling** (multiple stateless Node servers sharing Socket.io via `@socket.io/redis-adapter`).
