@@ -16,16 +16,25 @@ function loadInitialCart() {
 
 export function CartProvider({ children }) {
   const [cart, setCart] = useState(loadInitialCart);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(CART_KEY, JSON.stringify(cart));
   }, [cart]);
 
+  function openDrawer() {
+    setDrawerOpen(true);
+  }
+
+  function closeDrawer() {
+    setDrawerOpen(false);
+  }
+
   function addToCart(product, shop) {
     // Enforce Single-Shop Cart Rule: each shop uses its own delivery man
     if (cart.shop && cart.shop._id !== shop._id && cart.items.length > 0) {
       const confirmed = window.confirm(
-        `Your cart already has items from "${cart.shop.name}". Clear it and add from "${shop.name}" instead?`
+        `Your bag already has items from "${cart.shop.name}". Clear it and add from "${shop.name}" instead?`
       );
       if (!confirmed) return false;
 
@@ -69,7 +78,17 @@ export function CartProvider({ children }) {
 
   return (
     <CartContext.Provider
-      value={{ cart, addToCart, updateQty, clearCart, itemsCount, itemsTotal }}
+      value={{
+        cart,
+        drawerOpen,
+        openDrawer,
+        closeDrawer,
+        addToCart,
+        updateQty,
+        clearCart,
+        itemsCount,
+        itemsTotal,
+      }}
     >
       {children}
     </CartContext.Provider>

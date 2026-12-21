@@ -18,13 +18,16 @@ import { playOrderChime } from '../utils/sound.js';
 const CATEGORIES = ['Kirana', 'Dairy', 'Bakery', 'Medical', 'Vegetables', 'Other'];
 
 const STATUS_BADGE = {
-  placed: 'bg-amber-100 text-amber-800',
-  accepted: 'bg-sky-100 text-sky-800',
-  packed: 'bg-indigo-100 text-indigo-800',
-  out_for_delivery: 'bg-purple-100 text-purple-800',
-  delivered: 'bg-emerald-100 text-emerald-800',
-  cancelled: 'bg-red-100 text-red-700',
+  placed: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+  accepted: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+  packed: 'border-indigo-500/30 bg-indigo-500/10 text-indigo-300',
+  out_for_delivery: 'border-purple-500/30 bg-purple-500/10 text-purple-300',
+  delivered: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+  cancelled: 'border-red-500/30 bg-red-500/10 text-red-400',
 };
+
+const INPUT_CLASS =
+  'w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none';
 
 export default function ShopkeeperDashboardPage() {
   const { user } = useAuth();
@@ -39,7 +42,6 @@ export default function ShopkeeperDashboardPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  // Onboarding shop creation form
   const [shopForm, setShopForm] = useState({
     name: '',
     category: 'Kirana',
@@ -51,7 +53,6 @@ export default function ShopkeeperDashboardPage() {
     minOrder: 0,
   });
 
-  // Add product form
   const [productForm, setProductForm] = useState({
     name: '',
     price: '',
@@ -61,14 +62,9 @@ export default function ShopkeeperDashboardPage() {
   });
   const [uploadingImage, setUploadingImage] = useState(false);
 
-  // Inline product editing state
   const [editingProductId, setEditingProductId] = useState(null);
   const [editForm, setEditForm] = useState({ name: '', price: '', unit: '', category: '' });
-
-  // Add delivery rider form
   const [riderForm, setRiderForm] = useState({ name: '', phone: '', password: '' });
-
-  // Selected rider per orderId
   const [selectedRiders, setSelectedRiders] = useState({});
 
   async function loadDashboard() {
@@ -276,46 +272,47 @@ export default function ShopkeeperDashboardPage() {
   }
 
   if (loading) {
-    return <p className="py-12 text-center text-sm text-slate-500">Loading shop dashboard...</p>;
+    return <p className="py-16 text-center text-sm text-stone-400">Loading shop atelier...</p>;
   }
 
-  // First-time onboarding: shopkeeper hasn't created their shop yet
   if (!shop) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-2 text-emerald-700">
+      <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#141417] p-7 shadow-2xl animate-fade-up">
+        <div className="flex items-center gap-2.5 text-[#D4AF37]">
           <Store className="h-6 w-6" />
-          <h1 className="text-xl font-bold text-slate-900">Set Up Your Local Shop</h1>
+          <h1 className="font-serif text-2xl font-semibold text-[#F5F2EB]">
+            Set Up Your Local Shop
+          </h1>
         </div>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1.5 text-sm text-stone-400">
           Once created, nearby customers can search your pincode and order from you.
         </p>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleCreateShop} className="mt-5 space-y-3">
+        <form onSubmit={handleCreateShop} className="mt-6 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Shop Name *</label>
+              <label className="mb-1 block text-xs font-medium text-stone-300">Shop Name *</label>
               <input
                 type="text"
                 required
                 placeholder="e.g. Sharma Kirana Store"
                 value={shopForm.name}
                 onChange={(e) => setShopForm((f) => ({ ...f, name: e.target.value }))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_CLASS}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Category *</label>
+              <label className="mb-1 block text-xs font-medium text-stone-300">Category *</label>
               <select
                 value={shopForm.category}
                 onChange={(e) => setShopForm((f) => ({ ...f, category: e.target.value }))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_CLASS}
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -328,7 +325,7 @@ export default function ShopkeeperDashboardPage() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-stone-300">
                 Area / Town *
               </label>
               <input
@@ -337,27 +334,27 @@ export default function ShopkeeperDashboardPage() {
                 placeholder="e.g. Shastri Nagar"
                 value={shopForm.area}
                 onChange={(e) => setShopForm((f) => ({ ...f, area: e.target.value }))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_CLASS}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-stone-300">
                 6-Digit Pincode *
               </label>
               <input
                 type="text"
                 required
                 maxLength={6}
-                placeholder="e.g. 302016"
+                placeholder="e.g. 201002"
                 value={shopForm.pincode}
                 onChange={(e) => setShopForm((f) => ({ ...f, pincode: e.target.value }))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_CLASS}
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
+            <label className="mb-1 block text-xs font-medium text-stone-300">
               Full Shop Address *
             </label>
             <input
@@ -366,24 +363,24 @@ export default function ShopkeeperDashboardPage() {
               placeholder="Shop No. 12, Main Market Road"
               value={shopForm.address}
               onChange={(e) => setShopForm((f) => ({ ...f, address: e.target.value }))}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className={INPUT_CLASS}
             />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Shop Phone *</label>
+              <label className="mb-1 block text-xs font-medium text-stone-300">Shop Phone *</label>
               <input
                 type="tel"
                 required
                 maxLength={10}
                 value={shopForm.phone}
                 onChange={(e) => setShopForm((f) => ({ ...f, phone: e.target.value }))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_CLASS}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-stone-300">
                 Delivery Fee (₹)
               </label>
               <input
@@ -391,24 +388,26 @@ export default function ShopkeeperDashboardPage() {
                 min={0}
                 value={shopForm.deliveryFee}
                 onChange={(e) => setShopForm((f) => ({ ...f, deliveryFee: e.target.value }))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_CLASS}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Min Order (₹)</label>
+              <label className="mb-1 block text-xs font-medium text-stone-300">
+                Min Order (₹)
+              </label>
               <input
                 type="number"
                 min={0}
                 value={shopForm.minOrder}
                 onChange={(e) => setShopForm((f) => ({ ...f, minOrder: e.target.value }))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_CLASS}
               />
             </div>
           </div>
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="w-full rounded-full bg-[#D4AF37] py-3 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158]"
           >
             Create Shop & Open for Orders
           </button>
@@ -431,27 +430,27 @@ export default function ShopkeeperDashboardPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-up">
       {/* Shop Header & Open/Close Toggle */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#16161B] to-[#101014] p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="rounded-lg bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+            <div className="flex items-center gap-2.5">
+              <span className="rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
                 {shop.category}
               </span>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-stone-400">
                 {shop.area}, {shop.pincode}
               </span>
             </div>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">{shop.name}</h1>
+            <h1 className="mt-2 font-serif text-3xl font-semibold text-[#F5F2EB]">{shop.name}</h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={loadDashboard}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3.5 py-2 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]/50"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Refresh
@@ -459,51 +458,59 @@ export default function ShopkeeperDashboardPage() {
             <button
               type="button"
               onClick={handleToggleOpen}
-              className={`rounded-xl px-4 py-2 text-xs font-bold text-white transition ${
+              className={`rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
                 shop.isOpen
-                  ? 'bg-emerald-600 hover:bg-emerald-700'
-                  : 'bg-red-600 hover:bg-red-700'
+                  ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'border border-red-500/40 bg-red-500/15 text-red-300 hover:bg-red-500/25'
               }`}
             >
-              {shop.isOpen ? 'Shop OPEN (Click to Close)' : 'Shop CLOSED (Click to Open)'}
+              {shop.isOpen ? 'Shop OPEN • Tap to Close' : 'Shop CLOSED • Tap to Open'}
             </button>
           </div>
         </div>
 
         {/* Summary KPIs */}
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Active Orders</p>
-            <p className="mt-1 text-xl font-bold text-slate-900">{activeOrdersCount}</p>
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-4">
+            <p className="text-[11px] uppercase tracking-wider text-stone-400">Active Orders</p>
+            <p className="mt-1 font-serif text-2xl font-semibold text-[#F5F2EB]">
+              {activeOrdersCount}
+            </p>
           </div>
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Catalog Items</p>
-            <p className="mt-1 text-xl font-bold text-slate-900">{products.length}</p>
+          <div className="rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-4">
+            <p className="text-[11px] uppercase tracking-wider text-stone-400">Catalog Items</p>
+            <p className="mt-1 font-serif text-2xl font-semibold text-[#F5F2EB]">
+              {products.length}
+            </p>
           </div>
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">My Riders</p>
-            <p className="mt-1 text-xl font-bold text-slate-900">{deliveryMen.length}</p>
+          <div className="rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-4">
+            <p className="text-[11px] uppercase tracking-wider text-stone-400">My Riders</p>
+            <p className="mt-1 font-serif text-2xl font-semibold text-[#F5F2EB]">
+              {deliveryMen.length}
+            </p>
           </div>
-          <div className="rounded-xl bg-emerald-50 p-3">
-            <p className="text-xs text-emerald-700">COD Cash Collected</p>
-            <p className="mt-1 text-xl font-bold text-emerald-900">₹{totalCashCollected}</p>
+          <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-4">
+            <p className="text-[11px] uppercase tracking-wider text-[#D4AF37]">COD Cash</p>
+            <p className="mt-1 font-serif text-2xl font-semibold text-[#D4AF37]">
+              ₹{totalCashCollected}
+            </p>
           </div>
         </div>
       </section>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
+        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
           {notice}
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
         {[
           { id: 'orders', label: `Orders (${orders.length})`, icon: CheckCircle2 },
           { id: 'products', label: `Products (${products.length})`, icon: Package },
@@ -515,13 +522,13 @@ export default function ShopkeeperDashboardPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-wider transition ${
                 activeTab === tab.id
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-white text-slate-600 hover:bg-slate-100'
+                  ? 'bg-[#D4AF37] text-black'
+                  : 'border border-white/10 bg-[#141417] text-stone-300 hover:border-[#D4AF37]/40'
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-3.5 w-3.5" />
               {tab.label}
             </button>
           );
@@ -530,48 +537,48 @@ export default function ShopkeeperDashboardPage() {
 
       {/* TAB 1: ORDERS */}
       {activeTab === 'orders' && (
-        <section className="space-y-3">
+        <section className="space-y-4">
           {orders.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              No orders yet. Once customers order from your shop, they will appear here.
+            <div className="rounded-3xl border border-dashed border-white/15 bg-[#141417] p-12 text-center text-sm text-stone-400">
+              No orders yet. Once customers order from your shop, they will chime in live here.
             </div>
           ) : (
             orders.map((order) => (
               <div
                 key={order._id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="rounded-2xl border border-white/10 bg-[#141417] p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-bold text-slate-900">
+                    <p className="font-semibold text-[#F5F2EB]">
                       {order.customerId?.name || 'Customer'} •{' '}
-                      <a href={`tel:${order.address.phone}`} className="text-emerald-700 underline">
+                      <a href={`tel:${order.address.phone}`} className="text-[#D4AF37] underline">
                         {order.address.phone}
                       </a>
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-stone-400">
                       {order.address.street} ({order.address.landmark})
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-stone-500">
                       {new Date(order.createdAt).toLocaleString()}
                     </p>
                   </div>
 
                   <div className="text-right">
                     <span
-                      className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
-                        STATUS_BADGE[order.status] || 'bg-slate-100 text-slate-700'
+                      className={`inline-block rounded-full border px-3 py-0.5 text-xs font-semibold ${
+                        STATUS_BADGE[order.status] || 'border-white/15 bg-white/5 text-stone-300'
                       }`}
                     >
                       {order.status.replaceAll('_', ' ')}
                     </span>
-                    <p className="mt-1 text-base font-bold text-slate-900">
+                    <p className="mt-1.5 text-base font-bold text-[#D4AF37]">
                       ₹{order.totalAmount} ({order.paymentMethod})
                     </p>
                   </div>
                 </div>
 
-                <ul className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
+                <ul className="mt-3 rounded-xl border border-white/5 bg-[#0A0A0B]/70 p-3 text-xs text-stone-300 space-y-1">
                   {order.items.map((item, idx) => (
                     <li key={idx}>
                       {item.qty}× {item.name} — ₹{item.price * item.qty}
@@ -579,21 +586,20 @@ export default function ShopkeeperDashboardPage() {
                   ))}
                 </ul>
 
-                {/* Order Actions */}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   {order.status === 'placed' && (
                     <>
                       <button
                         type="button"
                         onClick={() => handleOrderStatus(order._id, 'accepted')}
-                        className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        className="rounded-full bg-[#D4AF37] px-4 py-1.5 text-xs font-bold text-black hover:bg-[#E5C158]"
                       >
                         Accept Order
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOrderStatus(order._id, 'cancelled')}
-                        className="rounded-xl border border-red-200 px-3.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                        className="rounded-full border border-red-500/30 px-4 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/10"
                       >
                         Reject / Cancel
                       </button>
@@ -604,7 +610,7 @@ export default function ShopkeeperDashboardPage() {
                     <button
                       type="button"
                       onClick={() => handleOrderStatus(order._id, 'packed')}
-                      className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                      className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-4 py-1.5 text-xs font-semibold text-indigo-300 hover:bg-indigo-500/25"
                     >
                       Mark Packed
                     </button>
@@ -616,7 +622,7 @@ export default function ShopkeeperDashboardPage() {
                         <button
                           type="button"
                           onClick={() => setActiveTab('riders')}
-                          className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800"
+                          className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3.5 py-1.5 text-xs font-semibold text-amber-300"
                         >
                           + Add a Delivery Rider first to dispatch
                         </button>
@@ -630,7 +636,7 @@ export default function ShopkeeperDashboardPage() {
                                 [order._id]: e.target.value,
                               }))
                             }
-                            className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+                            className="rounded-full border border-white/15 bg-[#1A1A1F] px-3.5 py-1.5 text-xs text-[#F5F2EB]"
                           >
                             <option value="">Select your delivery rider...</option>
                             {deliveryMen.map((rider) => (
@@ -642,9 +648,9 @@ export default function ShopkeeperDashboardPage() {
                           <button
                             type="button"
                             onClick={() => handleAssignRider(order._id)}
-                            className="rounded-xl bg-purple-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-purple-700"
+                            className="rounded-full bg-[#D4AF37] px-4 py-1.5 text-xs font-bold text-black hover:bg-[#E5C158]"
                           >
-                            Assign & Dispatch
+                            Assign &amp; Dispatch
                           </button>
                         </>
                       )}
@@ -652,8 +658,9 @@ export default function ShopkeeperDashboardPage() {
                   )}
 
                   {order.deliveryManId && (
-                    <span className="text-xs text-slate-600">
-                      Assigned Rider: <strong>{order.deliveryManId.name}</strong> (
+                    <span className="text-xs text-stone-400">
+                      Assigned Rider:{' '}
+                      <strong className="text-[#F5F2EB]">{order.deliveryManId.name}</strong> (
                       {order.deliveryManId.phone})
                       {order.cashCollected ? ' • COD Cash Collected' : ''}
                     </span>
@@ -670,7 +677,7 @@ export default function ShopkeeperDashboardPage() {
         <section className="space-y-5">
           <form
             onSubmit={handleAddProduct}
-            className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-12"
+            className="grid gap-3 rounded-2xl border border-white/10 bg-[#141417] p-5 sm:grid-cols-12"
           >
             <input
               type="text"
@@ -678,7 +685,7 @@ export default function ShopkeeperDashboardPage() {
               placeholder="Item name (e.g. Aashirvaad Atta)"
               value={productForm.name}
               onChange={(e) => setProductForm((f) => ({ ...f, name: e.target.value }))}
-              className="rounded-xl border border-slate-300 px-3 py-2 text-sm sm:col-span-4"
+              className={`${INPUT_CLASS} sm:col-span-4`}
             />
             <input
               type="number"
@@ -687,35 +694,35 @@ export default function ShopkeeperDashboardPage() {
               placeholder="Price (₹)"
               value={productForm.price}
               onChange={(e) => setProductForm((f) => ({ ...f, price: e.target.value }))}
-              className="rounded-xl border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
+              className={`${INPUT_CLASS} sm:col-span-2`}
             />
             <input
               type="text"
               required
-              placeholder="Unit (e.g. 5 kg, 1 L)"
+              placeholder="Unit (5 kg, 1 L)"
               value={productForm.unit}
               onChange={(e) => setProductForm((f) => ({ ...f, unit: e.target.value }))}
-              className="rounded-xl border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
+              className={`${INPUT_CLASS} sm:col-span-2`}
             />
             <input
               type="text"
-              placeholder="Category (e.g. Grains)"
+              placeholder="Category"
               value={productForm.category}
               onChange={(e) => setProductForm((f) => ({ ...f, category: e.target.value }))}
-              className="rounded-xl border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
+              className={`${INPUT_CLASS} sm:col-span-2`}
             />
             <button
               type="submit"
               disabled={uploadingImage}
-              className="flex items-center justify-center gap-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 sm:col-span-2"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] disabled:opacity-60 sm:col-span-2"
             >
               <Plus className="h-4 w-4" />
               Add Item
             </button>
 
             <div className="flex flex-wrap items-center gap-3 sm:col-span-12">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
-                <ImagePlus className="h-4 w-4 text-emerald-700" />
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3.5 py-1.5 text-xs font-medium text-stone-200 transition hover:border-[#D4AF37]/50">
+                <ImagePlus className="h-4 w-4 text-[#D4AF37]" />
                 <span>{uploadingImage ? 'Uploading...' : 'Upload Photo (Optional)'}</span>
                 <input
                   type="file"
@@ -729,24 +736,24 @@ export default function ShopkeeperDashboardPage() {
                 placeholder="Or paste image URL (optional)"
                 value={productForm.imageUrl}
                 onChange={(e) => setProductForm((f) => ({ ...f, imageUrl: e.target.value }))}
-                className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                className="flex-1 rounded-full border border-white/10 bg-[#1A1A1F] px-3.5 py-1.5 text-xs text-[#F5F2EB] placeholder:text-stone-500"
               />
               {productForm.imageUrl && (
                 <img
                   src={productForm.imageUrl}
                   alt="Preview"
-                  className="h-9 w-9 rounded-lg border border-slate-200 object-cover"
+                  className="h-9 w-9 rounded-lg border border-white/15 object-cover"
                 />
               )}
             </div>
           </form>
 
           {products.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+            <div className="rounded-3xl border border-dashed border-white/15 bg-[#141417] p-10 text-center text-sm text-stone-400">
               No products yet. Add your first item above!
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+            <div className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-[#141417]">
               {products.map((product) => (
                 <div key={product._id} className="p-4">
                   {editingProductId === product._id ? (
@@ -755,38 +762,38 @@ export default function ShopkeeperDashboardPage() {
                         type="text"
                         value={editForm.name}
                         onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm sm:col-span-4"
+                        className={`${INPUT_CLASS} sm:col-span-4`}
                       />
                       <input
                         type="number"
                         value={editForm.price}
                         onChange={(e) => setEditForm((f) => ({ ...f, price: e.target.value }))}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm sm:col-span-2"
+                        className={`${INPUT_CLASS} sm:col-span-2`}
                       />
                       <input
                         type="text"
                         value={editForm.unit}
                         onChange={(e) => setEditForm((f) => ({ ...f, unit: e.target.value }))}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm sm:col-span-2"
+                        className={`${INPUT_CLASS} sm:col-span-2`}
                       />
                       <input
                         type="text"
                         value={editForm.category}
                         onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm sm:col-span-2"
+                        className={`${INPUT_CLASS} sm:col-span-2`}
                       />
-                      <div className="flex gap-1 sm:col-span-2">
+                      <div className="flex gap-1.5 sm:col-span-2">
                         <button
                           type="button"
                           onClick={() => handleSaveEdit(product._id)}
-                          className="flex-1 rounded-lg bg-emerald-600 px-2 py-1.5 text-xs font-semibold text-white"
+                          className="flex-1 rounded-xl bg-[#D4AF37] px-2 py-1.5 text-xs font-bold text-black"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingProductId(null)}
-                          className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-600"
+                          className="rounded-xl border border-white/15 px-2.5 py-1.5 text-xs text-stone-300"
                         >
                           Cancel
                         </button>
@@ -799,18 +806,17 @@ export default function ShopkeeperDashboardPage() {
                           <img
                             src={product.imageUrl}
                             alt={product.name}
-                            className="h-12 w-12 rounded-xl border border-slate-200 object-cover"
+                            className="h-12 w-12 rounded-xl border border-white/10 object-cover"
                           />
                         )}
                         <div>
-                          <p className="font-semibold text-slate-900">
+                          <p className="font-medium text-[#F5F2EB]">
                             {product.name}{' '}
-                            <span className="text-xs font-normal text-slate-500">
-                              ({product.unit})
-                            </span>
+                            <span className="text-xs text-stone-400">({product.unit})</span>
                           </p>
-                          <p className="text-xs text-slate-500">
-                            {product.category || 'General'} • <strong>₹{product.price}</strong>
+                          <p className="text-xs text-stone-400">
+                            {product.category || 'General'} •{' '}
+                            <strong className="text-[#D4AF37]">₹{product.price}</strong>
                           </p>
                         </div>
                       </div>
@@ -819,10 +825,10 @@ export default function ShopkeeperDashboardPage() {
                         <button
                           type="button"
                           onClick={() => handleToggleStock(product._id)}
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          className={`rounded-full border px-3 py-1 text-xs font-semibold ${
                             product.inStock
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-red-100 text-red-700'
+                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                              : 'border-red-500/30 bg-red-500/10 text-red-400'
                           }`}
                         >
                           {product.inStock ? 'In Stock' : 'Out of Stock'}
@@ -830,14 +836,14 @@ export default function ShopkeeperDashboardPage() {
                         <button
                           type="button"
                           onClick={() => startEditProduct(product)}
-                          className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                          className="rounded-full border border-white/15 px-3 py-1 text-xs text-stone-300 hover:border-[#D4AF37]/40"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteProduct(product._id)}
-                          className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                          className="rounded-full p-1.5 text-red-400 hover:bg-red-500/10"
                           title="Delete product"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -857,31 +863,33 @@ export default function ShopkeeperDashboardPage() {
         <section className="grid gap-6 lg:grid-cols-12">
           <form
             onSubmit={handleAddRider}
-            className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5"
+            className="space-y-4 rounded-2xl border border-white/10 bg-[#141417] p-5 lg:col-span-5"
           >
-            <div className="flex items-center gap-2 text-emerald-700">
+            <div className="flex items-center gap-2 text-[#D4AF37]">
               <UserPlus className="h-5 w-5" />
-              <h2 className="text-base font-bold text-slate-900">Add Your Own Delivery Man</h2>
+              <h2 className="font-serif text-lg font-semibold text-[#F5F2EB]">
+                Add Your Own Delivery Man
+              </h2>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-stone-400">
               Create a login for your shop&apos;s delivery rider so they only receive orders from
               your shop.
             </p>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Rider Name *</label>
+              <label className="mb-1 block text-xs font-medium text-stone-300">Rider Name *</label>
               <input
                 type="text"
                 required
                 placeholder="e.g. Suresh Kumar"
                 value={riderForm.name}
                 onChange={(e) => setRiderForm((f) => ({ ...f, name: e.target.value }))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-stone-300">
                 10-Digit Phone *
               </label>
               <input
@@ -891,12 +899,12 @@ export default function ShopkeeperDashboardPage() {
                 placeholder="Rider mobile number"
                 value={riderForm.phone}
                 onChange={(e) => setRiderForm((f) => ({ ...f, phone: e.target.value }))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-stone-300">
                 Initial Password *
               </label>
               <input
@@ -906,35 +914,35 @@ export default function ShopkeeperDashboardPage() {
                 placeholder="At least 6 characters"
                 value={riderForm.password}
                 onChange={(e) => setRiderForm((f) => ({ ...f, password: e.target.value }))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_CLASS}
               />
             </div>
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+              className="w-full rounded-full bg-[#D4AF37] py-2.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158]"
             >
               Create Delivery Account
             </button>
           </form>
 
           <div className="space-y-3 lg:col-span-7">
-            <h2 className="text-base font-bold text-slate-900">Your Delivery Fleet</h2>
+            <h2 className="font-serif text-lg font-semibold text-[#F5F2EB]">Your Delivery Fleet</h2>
             {deliveryMen.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              <div className="rounded-2xl border border-dashed border-white/15 bg-[#141417] p-10 text-center text-sm text-stone-400">
                 No delivery riders added yet.
               </div>
             ) : (
               deliveryMen.map((rider) => (
                 <div
                   key={rider._id}
-                  className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                  className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#141417] p-4"
                 >
                   <div>
-                    <p className="font-bold text-slate-900">{rider.name}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="font-semibold text-[#F5F2EB]">{rider.name}</p>
+                    <p className="text-xs text-stone-400">
                       Phone:{' '}
-                      <a href={`tel:${rider.phone}`} className="text-emerald-700 underline">
+                      <a href={`tel:${rider.phone}`} className="text-[#D4AF37] underline">
                         {rider.phone}
                       </a>
                     </p>
@@ -942,15 +950,15 @@ export default function ShopkeeperDashboardPage() {
 
                   <div className="text-right">
                     <span
-                      className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${
+                      className={`inline-block rounded-full border px-3 py-0.5 text-xs font-semibold ${
                         rider.isAvailable
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                          : 'border-white/15 bg-white/5 text-stone-400'
                       }`}
                     >
                       {rider.isAvailable ? 'Available' : 'Offline'}
                     </span>
-                    <p className="mt-1 text-xs font-semibold text-slate-700">
+                    <p className="mt-1.5 text-xs font-semibold text-[#D4AF37]">
                       COD Collected: ₹{getRiderCashHeld(rider._id)}
                     </p>
                   </div>

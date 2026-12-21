@@ -33,22 +33,27 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto mt-10 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h1 className="text-2xl font-bold text-slate-900">Create your RationWala account</h1>
-      <p className="mt-1 text-sm text-slate-500">
-        Join as a local customer or register your neighborhood shop.
+    <div className="mx-auto mt-10 max-w-md rounded-3xl border border-white/10 bg-[#141417] p-7 shadow-2xl animate-fade-up">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+        Join RationWala
+      </p>
+      <h1 className="mt-2 font-serif text-3xl font-semibold text-[#F5F2EB]">
+        Create your account
+      </h1>
+      <p className="mt-1 text-sm text-stone-400">
+        Order from nearby stores or register your own neighborhood shop.
       </p>
 
       {error && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">Account Type</label>
-          <div className="grid grid-cols-2 gap-2">
+          <label className="mb-1.5 block text-xs font-medium text-stone-300">Account Type</label>
+          <div className="grid grid-cols-2 gap-2.5">
             {[
               { value: 'customer', label: 'Customer' },
               { value: 'shopkeeper', label: 'Shopkeeper' },
@@ -57,35 +62,35 @@ export default function RegisterPage() {
                 key={option.value}
                 type="button"
                 onClick={() => setForm((f) => ({ ...f, role: option.value }))}
-                className={`rounded-xl border px-3 py-2 text-sm font-medium transition ${
+                className={`rounded-xl border px-3 py-2.5 text-xs font-semibold uppercase tracking-wider transition ${
                   form.role === option.value
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'border-[#D4AF37] bg-[#D4AF37]/15 text-[#D4AF37]'
+                    : 'border-white/10 bg-[#1A1A1F] text-stone-400 hover:border-white/25'
                 }`}
               >
                 {option.label}
               </button>
             ))}
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1.5 text-[11px] text-stone-500">
             Delivery riders receive their login directly from their shopkeeper.
           </p>
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">Full Name</label>
+          <label className="mb-1.5 block text-xs font-medium text-stone-300">Full Name</label>
           <input
             type="text"
             required
             placeholder="e.g. Priya Sharma"
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">Phone Number</label>
+          <label className="mb-1.5 block text-xs font-medium text-stone-300">Phone Number</label>
           <input
             type="tel"
             required
@@ -93,12 +98,12 @@ export default function RegisterPage() {
             placeholder="10-digit mobile number"
             value={form.phone}
             onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">Password</label>
+          <label className="mb-1.5 block text-xs font-medium text-stone-300">Password</label>
           <input
             type="password"
             required
@@ -106,23 +111,23 @@ export default function RegisterPage() {
             placeholder="At least 6 characters"
             value={form.password}
             onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none"
           />
         </div>
 
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+          className="w-full rounded-full bg-[#D4AF37] py-3 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] disabled:opacity-60"
         >
           {submitting ? 'Creating account...' : 'Create Account'}
         </button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-slate-600">
+      <p className="mt-6 text-center text-xs text-stone-400">
         Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-emerald-700 hover:underline">
-          Login
+        <Link to="/login" className="font-semibold text-[#D4AF37] hover:underline">
+          Sign In
         </Link>
       </p>
     </div>

@@ -42,9 +42,7 @@ export default function CustomerOrdersPage() {
     if (!socket) return;
 
     function handleOrderUpdated(updated) {
-      setOrders((prev) =>
-        prev.map((o) => (o._id === updated._id ? updated : o))
-      );
+      setOrders((prev) => prev.map((o) => (o._id === updated._id ? updated : o)));
     }
 
     socket.on('order:updated', handleOrderUpdated);
@@ -52,18 +50,22 @@ export default function CustomerOrdersPage() {
   }, [socket]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 animate-fade-up">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">My Orders</h1>
-          <p className="text-sm text-slate-500">
-            Track live order progress and share your 4-digit OTP with the rider on delivery.
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            Live Order Tracking
+          </p>
+          <h1 className="mt-1 font-serif text-3xl font-semibold text-[#F5F2EB]">My Orders</h1>
+          <p className="text-sm text-stone-400">
+            Status updates automatically in real time. Share your 4-digit OTP with the rider on
+            arrival.
           </p>
         </div>
         <button
           type="button"
           onClick={loadOrders}
-          className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[#141417] px-4 py-2 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]/50"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Refresh
@@ -71,19 +73,19 @@ export default function CustomerOrdersPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
           {error}
         </div>
       )}
 
       {loading ? (
-        <p className="py-10 text-center text-sm text-slate-500">Loading your orders...</p>
+        <p className="py-12 text-center text-sm text-stone-400">Loading your orders...</p>
       ) : orders.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="font-medium text-slate-700">You haven&apos;t placed any orders yet.</p>
+        <div className="rounded-3xl border border-dashed border-white/15 bg-[#141417] p-12 text-center">
+          <p className="font-serif text-lg text-[#F5F2EB]">You haven&apos;t placed any orders yet.</p>
           <Link
             to="/"
-            className="mt-4 inline-block rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
+            className="mt-5 inline-block rounded-full bg-[#D4AF37] px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-black"
           >
             Browse Shops
           </Link>
@@ -96,32 +98,32 @@ export default function CustomerOrdersPage() {
             return (
               <div
                 key={order._id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="rounded-2xl border border-white/10 bg-[#141417] p-5 sm:p-6"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-lg font-bold text-slate-900">
+                    <h2 className="font-serif text-xl font-semibold text-[#F5F2EB]">
                       {order.shopId?.name || 'Local Shop'}
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-stone-400">
                       {new Date(order.createdAt).toLocaleString()} • {order.paymentMethod}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {order.status !== 'delivered' && order.status !== 'cancelled' && (
-                      <span className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3.5 py-1 text-xs font-bold text-[#D4AF37]">
                         <ShieldCheck className="h-3.5 w-3.5" />
                         OTP: {order.deliveryOtp}
                       </span>
                     )}
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${
                         order.status === 'cancelled'
-                          ? 'bg-red-100 text-red-700'
+                          ? 'border-red-500/30 bg-red-500/10 text-red-400'
                           : order.status === 'delivered'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-amber-100 text-amber-800'
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                            : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
                       }`}
                     >
                       {LABELS[order.status] || order.status}
@@ -131,55 +133,60 @@ export default function CustomerOrdersPage() {
 
                 {/* Progress Bar */}
                 {order.status !== 'cancelled' && (
-                  <div className="mt-4 grid grid-cols-5 gap-1.5">
+                  <div className="mt-5 grid grid-cols-5 gap-2">
                     {STEPS.map((step, idx) => (
                       <div key={step} className="text-center">
                         <div
-                          className={`h-1.5 rounded-full ${
-                            idx <= currentStepIdx ? 'bg-emerald-600' : 'bg-slate-200'
+                          className={`h-1.5 rounded-full transition-colors ${
+                            idx <= currentStepIdx ? 'bg-[#D4AF37]' : 'bg-white/10'
                           }`}
                         />
-                        <p className="mt-1 text-[11px] text-slate-500">{LABELS[step]}</p>
+                        <p className="mt-1.5 text-[11px] text-stone-400">{LABELS[step]}</p>
                       </div>
                     ))}
                   </div>
                 )}
 
                 {/* Items & Delivery Man */}
-                <div className="mt-4 grid gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
+                <div className="mt-5 grid gap-4 border-t border-white/10 pt-4 text-sm sm:grid-cols-2">
                   <div>
-                    <p className="text-xs font-semibold uppercase text-slate-400">Items</p>
-                    <ul className="mt-1 space-y-0.5 text-slate-700">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                      Items
+                    </p>
+                    <ul className="mt-1.5 space-y-1 text-stone-300">
                       {order.items.map((item, idx) => (
                         <li key={idx}>
-                          {item.qty}× {item.name} — ₹{item.price * item.qty}
+                          {item.qty}× {item.name} —{' '}
+                          <span className="text-stone-400">₹{item.price * item.qty}</span>
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-2 font-bold text-slate-900">
+                    <p className="mt-3 font-bold text-[#D4AF37]">
                       Total: ₹{order.totalAmount}
                       {order.cashCollected ? ' (Paid Cash)' : ''}
                     </p>
                   </div>
 
-                  <div className="text-xs text-slate-600">
-                    <p className="font-semibold uppercase text-slate-400">Delivery Info</p>
-                    <p className="mt-1">
+                  <div className="text-xs text-stone-400">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                      Delivery Details
+                    </p>
+                    <p className="mt-1.5 text-stone-300">
                       {order.address.street} ({order.address.landmark})
                     </p>
                     {order.deliveryManId ? (
-                      <p className="mt-2 flex items-center gap-1.5 font-medium text-slate-800">
+                      <p className="mt-2.5 flex items-center gap-2 font-medium text-[#F5F2EB]">
                         Rider: {order.deliveryManId.name} •{' '}
                         <a
                           href={`tel:${order.deliveryManId.phone}`}
-                          className="inline-flex items-center gap-1 text-emerald-700 underline"
+                          className="inline-flex items-center gap-1 text-[#D4AF37] underline"
                         >
                           <Phone className="h-3 w-3" />
                           {order.deliveryManId.phone}
                         </a>
                       </p>
                     ) : (
-                      <p className="mt-2 text-slate-400">
+                      <p className="mt-2.5 text-stone-500">
                         Waiting for shopkeeper to assign their delivery rider.
                       </p>
                     )}

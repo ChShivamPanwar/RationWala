@@ -1,4 +1,4 @@
-import { Download, LogOut, ShoppingBag, ShoppingCart, Store, Truck, User } from 'lucide-react';
+import { Download, LogOut, ShoppingBag, Store, Truck, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -7,7 +7,7 @@ import { useSocket } from '../context/SocketContext.jsx';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
-  const { itemsCount } = useCart();
+  const { itemsCount, openDrawer } = useCart();
   const { connected } = useSocket();
   const navigate = useNavigate();
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -35,39 +35,45 @@ export default function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <Link to="/" className="flex items-center gap-2 text-lg font-bold text-emerald-700">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
-            <Store className="h-5 w-5" />
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0A0A0B]/85 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+        <Link to="/" className="group flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 font-serif text-sm font-bold text-[#D4AF37] transition group-hover:bg-[#D4AF37] group-hover:text-black">
+            RW
           </span>
-          <span>RationWala</span>
-          {user && (
-            <span
-              title={connected ? 'Live real-time updates connected' : 'Connecting live updates...'}
-              className={`ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                connected ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  connected ? 'bg-emerald-500' : 'bg-slate-400'
-                }`}
-              />
-              {connected ? 'Live' : 'Sync'}
+          <div className="flex items-center gap-2">
+            <span className="font-serif text-xl font-semibold tracking-wide text-[#F5F2EB]">
+              RationWala
             </span>
-          )}
+            {user && (
+              <span
+                title={connected ? 'Live real-time updates connected' : 'Connecting live updates...'}
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
+                  connected
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                    : 'border-white/10 bg-white/5 text-stone-400'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    connected ? 'bg-emerald-400' : 'bg-stone-500'
+                  }`}
+                />
+                {connected ? 'Live' : 'Sync'}
+              </span>
+            )}
+          </div>
         </Link>
 
-        <nav className="flex items-center gap-2 sm:gap-3 text-sm font-medium">
+        <nav className="flex items-center gap-2 sm:gap-4 text-xs font-medium tracking-wide">
           {installPrompt && (
             <button
               type="button"
               onClick={handleInstallApp}
-              className="flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+              className="flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1.5 text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black"
             >
               <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Install App</span>
+              <span className="hidden sm:inline">Install</span>
             </button>
           )}
 
@@ -75,82 +81,83 @@ export default function Navbar() {
             <>
               <Link
                 to="/"
-                className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-slate-100"
+                className="rounded-full px-3 py-1.5 uppercase tracking-wider text-stone-300 transition hover:text-[#D4AF37]"
               >
                 Shops
               </Link>
               {user && (
                 <Link
                   to="/orders"
-                  className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-slate-100"
+                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 uppercase tracking-wider text-stone-300 transition hover:text-[#D4AF37]"
                 >
-                  <ShoppingBag className="h-4 w-4" />
-                  <span className="hidden sm:inline">My Orders</span>
+                  <ShoppingBag className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Orders</span>
                 </Link>
               )}
-              <Link
-                to="/cart"
-                className="relative flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-emerald-700 hover:bg-emerald-100"
+              <button
+                type="button"
+                onClick={openDrawer}
+                className="flex items-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3.5 py-1.5 text-[#F5F2EB] transition hover:border-[#D4AF37] hover:bg-[#D4AF37] hover:text-black"
               >
-                <ShoppingCart className="h-4 w-4" />
-                <span>Cart</span>
+                <ShoppingBag className="h-3.5 w-3.5" />
+                <span className="uppercase tracking-wider">Bag</span>
                 {itemsCount > 0 && (
-                  <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-xs font-bold text-white">
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D4AF37] px-1 text-[10px] font-bold text-black">
                     {itemsCount}
                   </span>
                 )}
-              </Link>
+              </button>
             </>
           )}
 
           {user?.role === 'shopkeeper' && (
             <Link
               to="/shopkeeper"
-              className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-amber-800 hover:bg-amber-100"
+              className="flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3.5 py-1.5 uppercase tracking-wider text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black"
             >
-              <Store className="h-4 w-4" />
-              <span>Shop Dashboard</span>
+              <Store className="h-3.5 w-3.5" />
+              <span>Atelier</span>
             </Link>
           )}
 
           {user?.role === 'delivery' && (
             <Link
               to="/delivery"
-              className="flex items-center gap-1.5 rounded-lg bg-sky-50 px-3 py-1.5 text-sky-800 hover:bg-sky-100"
+              className="flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/10 px-3.5 py-1.5 uppercase tracking-wider text-sky-300 transition hover:bg-sky-500/20"
             >
-              <Truck className="h-4 w-4" />
+              <Truck className="h-3.5 w-3.5" />
               <span>Deliveries</span>
             </Link>
           )}
 
           {user ? (
-            <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
-              <span className="hidden items-center gap-1 text-xs text-slate-600 sm:flex">
-                <User className="h-3.5 w-3.5" />
+            <div className="flex items-center gap-2 border-l border-white/10 pl-3">
+              <span className="hidden items-center gap-1.5 text-xs text-stone-400 sm:flex">
+                <User className="h-3.5 w-3.5 text-[#D4AF37]" />
                 {user.name}
               </span>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-slate-600 hover:bg-slate-100"
+                className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-stone-300 transition hover:border-white/30 hover:text-white"
               >
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">Logout</span>
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
               </button>
             </div>
           ) : (
             <div className="flex items-center gap-2">
               <Link
                 to="/login"
-                className="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-slate-100"
+                className="rounded-full px-3 py-1.5 uppercase tracking-wider text-stone-300 transition hover:text-white"
               >
-                Login
+                Sign In
               </Link>
               <Link
                 to="/register"
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white hover:bg-emerald-700"
+                className="rounded-full bg-[#D4AF37] px-4 py-1.5 font-semibold uppercase tracking-wider text-black transition hover:bg-[#E5C158]"
               >
-                Sign Up
+                Join
               </Link>
             </div>
           )}

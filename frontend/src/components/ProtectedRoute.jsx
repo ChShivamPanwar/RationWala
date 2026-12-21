@@ -12,8 +12,8 @@ export default function ProtectedRoute({ allowedRoles, children }) {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-12 text-center text-sm text-slate-500">
-        Checking session...
+      <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-stone-400">
+        Verifying session...
       </div>
     );
   }

@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import CartDrawer from './components/CartDrawer.jsx';
 import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
@@ -19,9 +20,17 @@ export default function App() {
       <AuthProvider>
         <SocketProvider>
           <CartProvider>
-            <div className="min-h-screen bg-slate-50">
+            <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#0A0A0B] text-[#F5F2EB]">
+              {/* Subtle luxury ambient spotlight */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none fixed inset-x-0 top-0 -z-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.10),transparent_70%)]"
+              />
+
               <Navbar />
-              <main className="mx-auto max-w-5xl px-4 py-6">
+              <CartDrawer />
+
+              <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
                 <Routes>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/shops/:shopId" element={<ShopPage />} />
@@ -57,6 +66,13 @@ export default function App() {
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </main>
+
+              <footer className="relative z-10 border-t border-white/10 bg-[#080809] py-8 text-center text-xs text-stone-500">
+                <p className="font-serif text-sm tracking-wide text-stone-300">RationWala</p>
+                <p className="mt-1">
+                  Hyperlocal commerce powered by neighborhood shopkeepers &amp; their dedicated riders.
+                </p>
+              </footer>
             </div>
           </CartProvider>
         </SocketProvider>

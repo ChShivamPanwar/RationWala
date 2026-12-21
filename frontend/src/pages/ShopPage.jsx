@@ -1,4 +1,4 @@
-import { ArrowLeft, MapPin, Minus, Phone, Plus, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, MapPin, Minus, Phone, Plus, Search, ShoppingBag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
@@ -6,11 +6,12 @@ import { useCart } from '../context/CartContext.jsx';
 
 export default function ShopPage() {
   const { shopId } = useParams();
-  const { cart, addToCart, updateQty, itemsCount, itemsTotal } = useCart();
+  const { cart, addToCart, updateQty, openDrawer, itemsCount, itemsTotal } = useCart();
 
   const [shop, setShop] = useState(null);
   const [products, setProducts] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -28,22 +29,25 @@ export default function ShopPage() {
   }, [shopId]);
 
   if (loading) {
-    return <p className="py-12 text-center text-sm text-slate-500">Loading shop menu...</p>;
+    return <p className="py-16 text-center text-sm text-stone-400">Loading storefront...</p>;
   }
 
   if (error || !shop) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-sm text-red-700">
+      <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center text-sm text-red-300">
         {error || 'Shop not found'}
       </div>
     );
   }
 
   const categories = ['All', ...new Set(products.map((p) => p.category || 'General'))];
-  const visibleProducts =
-    selectedCategory === 'All'
-      ? products
-      : products.filter((p) => (p.category || 'General') === selectedCategory);
+  const visibleProducts = products.filter((p) => {
+    const matchesCategory =
+      selectedCategory === 'All' || (p.category || 'General') === selectedCategory;
+    const matchesSearch =
+      !searchQuery.trim() || p.name.toLowerCase().includes(searchQuery.trim().toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
 
   function getQtyInCart(productId) {
     if (cart.shop?._id !== shop._id) return 0;
@@ -51,79 +55,107 @@ export default function ShopPage() {
   }
 
   return (
-    <div className="space-y-6 pb-20">
-      <Link to="/" className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700">
-        <ArrowLeft className="h-4 w-4" />
-        Back to all shops
+    <div className="space-y-8 pb-24 animate-fade-up">
+      <Link
+        to="/"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#D4AF37] transition hover:text-[#E5C158]"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back to Directory
       </Link>
 
-      {/* Shop Header */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Editorial Shop Header */}
+      <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#16161B] to-[#101014] p-6 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className="rounded-lg bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+            <span className="rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-widest text-[#D4AF37]">
               {shop.category}
             </span>
-            <h1 className="mt-2 text-2xl font-bold text-slate-900">{shop.name}</h1>
-            <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
-              <MapPin className="h-4 w-4 text-slate-400" />
+            <h1 className="mt-3 font-serif text-3xl font-semibold text-[#F5F2EB] sm:text-4xl">
+              {shop.name}
+            </h1>
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-stone-400">
+              <MapPin className="h-4 w-4 text-[#D4AF37]" />
               {shop.address} ({shop.area}, {shop.pincode})
             </p>
-            <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
-              <Phone className="h-4 w-4 text-slate-400" />
+            <a
+              href={`tel:${shop.phone}`}
+              className="mt-1 inline-flex items-center gap-1.5 text-sm text-stone-300 hover:text-[#D4AF37]"
+            >
+              <Phone className="h-3.5 w-3.5 text-[#D4AF37]" />
               {shop.phone}
-            </p>
+            </a>
           </div>
 
-          <div className="text-right">
+          <div className="rounded-2xl border border-white/10 bg-[#0A0A0B]/80 p-4 text-right">
             <span
-              className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
-                shop.isOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                shop.isOpen
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                  : 'border-red-500/30 bg-red-500/10 text-red-400'
               }`}
             >
-              {shop.isOpen ? 'Open Now' : 'Currently Closed'}
+              {shop.isOpen ? 'Open for Orders' : 'Currently Closed'}
             </span>
-            <p className="mt-2 text-xs text-slate-500">
-              Delivery Fee: {shop.deliveryFee > 0 ? `₹${shop.deliveryFee}` : 'Free'}
+            <p className="mt-2.5 text-xs text-stone-400">
+              Delivery Fee:{' '}
+              <strong className="text-[#F5F2EB]">
+                {shop.deliveryFee > 0 ? `₹${shop.deliveryFee}` : 'Free'}
+              </strong>
             </p>
-            <p className="text-xs text-slate-500">Minimum Order: ₹{shop.minOrder || 0}</p>
+            <p className="mt-0.5 text-xs text-stone-400">
+              Minimum Order: <strong className="text-[#F5F2EB]">₹{shop.minOrder || 0}</strong>
+            </p>
           </div>
         </div>
 
         {!shop.isOpen && (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            This shop is currently closed and not accepting new orders.
+          <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+            This store is currently closed and not accepting orders right now.
           </div>
         )}
       </section>
 
-      {/* Category Filter */}
+      {/* Filter & In-Shop Search */}
       {products.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                selectedCategory === cat
-                  ? 'bg-emerald-600 text-white'
-                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                  selectedCategory === cat
+                    ? 'bg-[#D4AF37] font-semibold text-black'
+                    : 'border border-white/10 bg-[#141417] text-stone-300 hover:border-[#D4AF37]/40'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-500" />
+            <input
+              type="text"
+              placeholder="Search items in shop..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full rounded-full border border-white/10 bg-[#141417] py-2 pl-9 pr-4 text-xs text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none"
+            />
+          </div>
         </div>
       )}
 
       {/* Product Grid */}
       {visibleProducts.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-          No products listed in this category yet.
+        <div className="rounded-2xl border border-dashed border-white/15 bg-[#141417] p-12 text-center text-sm text-stone-400">
+          No matching products found.
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {visibleProducts.map((product) => {
             const qty = getQtyInCart(product._id);
             const canOrder = shop.isOpen && product.inStock;
@@ -131,47 +163,64 @@ export default function ShopPage() {
             return (
               <div
                 key={product._id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#141417] transition duration-300 hover:border-[#D4AF37]/40"
               >
                 <div>
-                  {product.imageUrl && (
-                    <img
-                      src={product.imageUrl}
-                      alt={product.name}
-                      className="mb-3 h-36 w-full rounded-xl object-cover"
-                    />
-                  )}
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs text-slate-400">{product.category || 'General'}</span>
+                  <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-white/10 bg-[#0D0D10]">
+                    {product.imageUrl ? (
+                      <img
+                        src={product.imageUrl}
+                        alt={product.name}
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(circle_at_center,rgba(212,175,55,0.12),transparent_70%)]">
+                        <span className="font-serif text-3xl font-semibold tracking-widest text-[#D4AF37]/70">
+                          {product.name.slice(0, 2).toUpperCase()}
+                        </span>
+                        <span className="mt-1 text-[10px] uppercase tracking-[0.25em] text-stone-500">
+                          {product.category || 'Essential'}
+                        </span>
+                      </div>
+                    )}
+
                     {!product.inStock && (
-                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+                      <span className="absolute right-3 top-3 rounded-full border border-red-500/40 bg-black/80 px-2.5 py-0.5 text-[11px] font-semibold text-red-400">
                         Out of Stock
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-1 font-bold text-slate-900">{product.name}</h3>
-                  <p className="text-xs text-slate-500">{product.unit}</p>
+
+                  <div className="p-4">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D4AF37]/80">
+                      {product.category || 'General'}
+                    </span>
+                    <h3 className="mt-1 font-serif text-lg font-semibold text-[#F5F2EB]">
+                      {product.name}
+                    </h3>
+                    <p className="text-xs text-stone-400">{product.unit}</p>
+                  </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="text-lg font-bold text-slate-900">₹{product.price}</span>
+                <div className="flex items-center justify-between border-t border-white/5 px-4 py-3.5">
+                  <span className="text-lg font-bold text-[#D4AF37]">₹{product.price}</span>
 
                   {qty > 0 ? (
-                    <div className="flex items-center gap-2 rounded-xl border border-emerald-600 bg-emerald-50 px-2 py-1">
+                    <div className="flex items-center gap-2 rounded-full border border-[#D4AF37] bg-[#D4AF37]/10 px-2.5 py-1">
                       <button
                         type="button"
                         onClick={() => updateQty(product._id, -1)}
-                        className="rounded p-1 text-emerald-700 hover:bg-emerald-100"
+                        className="rounded-full p-1 text-[#D4AF37] hover:bg-[#D4AF37]/20"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
-                      <span className="min-w-4 text-center text-sm font-bold text-emerald-800">
+                      <span className="min-w-4 text-center text-sm font-bold text-[#F5F2EB]">
                         {qty}
                       </span>
                       <button
                         type="button"
                         onClick={() => updateQty(product._id, 1)}
-                        className="rounded p-1 text-emerald-700 hover:bg-emerald-100"
+                        className="rounded-full p-1 text-[#D4AF37] hover:bg-[#D4AF37]/20"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -181,9 +230,9 @@ export default function ShopPage() {
                       type="button"
                       disabled={!canOrder}
                       onClick={() => addToCart(product, shop)}
-                      className="rounded-xl bg-emerald-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                      className="rounded-full bg-[#D4AF37] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-stone-500"
                     >
-                      {!shop.isOpen ? 'Closed' : !product.inStock ? 'Unavailable' : '+ Add'}
+                      {!shop.isOpen ? 'Closed' : !product.inStock ? 'Sold Out' : '+ Add'}
                     </button>
                   )}
                 </div>
@@ -193,21 +242,25 @@ export default function ShopPage() {
         </div>
       )}
 
-      {/* Sticky Bottom Cart Bar */}
+      {/* Floating Glass Bag Bar */}
       {itemsCount > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-20 mx-auto max-w-2xl px-4">
-          <Link
-            to="/cart"
-            className="flex items-center justify-between rounded-2xl bg-emerald-700 px-5 py-3.5 text-white shadow-lg hover:bg-emerald-800"
+        <div className="fixed inset-x-0 bottom-5 z-20 mx-auto max-w-xl px-4">
+          <button
+            type="button"
+            onClick={openDrawer}
+            className="flex w-full items-center justify-between rounded-full border border-[#D4AF37]/50 bg-[#141417]/95 px-6 py-3.5 text-[#F5F2EB] shadow-[0_12px_40px_rgba(0,0,0,0.8)] backdrop-blur-xl transition hover:border-[#D4AF37]"
           >
-            <div className="flex items-center gap-2.5 text-sm">
-              <ShoppingCart className="h-5 w-5" />
+            <div className="flex items-center gap-3 text-sm">
+              <ShoppingBag className="h-5 w-5 text-[#D4AF37]" />
               <span>
-                <strong>{itemsCount}</strong> item(s) • <strong>₹{itemsTotal}</strong>
+                <strong>{itemsCount}</strong> item(s) •{' '}
+                <strong className="text-[#D4AF37]">₹{itemsTotal}</strong>
               </span>
             </div>
-            <span className="text-sm font-bold">Proceed to Cart →</span>
-          </Link>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">
+              View Bag →
+            </span>
+          </button>
         </div>
       )}
     </div>
