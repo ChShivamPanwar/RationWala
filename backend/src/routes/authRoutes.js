@@ -4,7 +4,9 @@ import {
   getMe,
   login,
   register,
+  requestLoginOtp,
   toggleAvailability,
+  verifyLoginOtp,
 } from '../controllers/authController.js';
 import { authorize, protect } from '../middleware/authMiddleware.js';
 
@@ -13,6 +15,8 @@ const router = express.Router();
 // Public auth routes
 router.post('/register', register);
 router.post('/login', login);
+router.post('/request-otp', requestLoginOtp);
+router.post('/verify-otp', verifyLoginOtp);
 
 // Protected routes (requires valid JWT)
 router.get('/me', protect, getMe);

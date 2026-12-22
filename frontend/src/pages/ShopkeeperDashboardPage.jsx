@@ -2,6 +2,7 @@ import {
   CheckCircle2,
   ImagePlus,
   Package,
+  Pencil,
   Plus,
   RefreshCw,
   Store,
@@ -11,11 +12,21 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import api, { getErrorMessage } from '../api/client.js';
+import ProductImage from '../components/ProductImage.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
+import { compressImageFile, normalizeImageUrl } from '../utils/image.js';
 import { playOrderChime } from '../utils/sound.js';
 
-const CATEGORIES = ['Kirana', 'Dairy', 'Bakery', 'Medical', 'Vegetables', 'Other'];
+const CATEGORIES = [
+  'Kirana',
+  'Dairy',
+  'Bakery',
+  'Medical',
+  'Vegetables',
+  'Toy & Gifting',
+  'Other',
+];
 
 const STATUS_BADGE = {
   placed: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
@@ -42,6 +53,8 @@ export default function ShopkeeperDashboardPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  // Create or Edit shop form
+  const [editingShop, setEditingShop] = useState(false);
   const [shopForm, setShopForm] = useState({
     name: '',
     category: 'Kirana',
@@ -53,17 +66,30 @@ export default function ShopkeeperDashboardPage() {
     minOrder: 0,
   });
 
+  // Add product form
   const [productForm, setProductForm] = useState({
     name: '',
     price: '',
     unit: '',
     category: 'General',
+    stockQty: '',
     imageUrl: '',
   });
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
 
+  // Edit product form
   const [editingProductId, setEditingProductId] = useState(null);
-  const [editForm, setEditForm] = useState({ name: '', price: '', unit: '', category: '' });
+  const [editForm, setEditForm] = useState({
+    name: '',
+    price: '',
+    unit: '',
+    category: '',
+    stockQty: '',
+    imageUrl: '',
+  });
+  const [uploadingEditImage, setUploadingEditImage] = useState(false);
+
   const [riderForm, setRiderForm] = useState({ name: '', phone: '', password: '' });
   const [selectedRiders, setSelectedRiders] = useState({});
 
@@ -72,7 +98,18 @@ export default function ShopkeeperDashboardPage() {
     setError('');
     try {
       const shopRes = await api.get('/shops/mine');
-      setShop(shopRes.data.shop);
+      const myShop = shopRes.data.shop;
+      setShop(myShop);
+      setShopForm({
+        name: myShop.name,
+        category: myShop.category,
+        area: myShop.area,
+        pincode: myShop.pincode,
+        address: myShop.address,
+        phone: myShop.phone,
+        deliveryFee: myShop.deliveryFee || 0,
+        minOrder: myShop.minOrder || 0,
+      });
       setDeliveryMen(shopRes.data.deliveryMen || []);
       setProducts(shopRes.data.products || []);
 
@@ -139,6 +176,23 @@ export default function ShopkeeperDashboardPage() {
     }
   }
 
+  async function handleSaveShopEdit(e) {
+    e.preventDefault();
+    setError('');
+    try {
+      const res = await api.patch('/shops/mine', {
+        ...shopForm,
+        deliveryFee: Number(shopForm.deliveryFee) || 0,
+        minOrder: Number(shopForm.minOrder) || 0,
+      });
+      setShop(res.data.shop);
+      setEditingShop(false);
+      flashNotice('Shop details updated!');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not update shop details'));
+    }
+  }
+
   async function handleToggleOpen() {
     setError('');
     try {
@@ -150,22 +204,52 @@ export default function ShopkeeperDashboardPage() {
     }
   }
 
+  async function uploadPhoto(file) {
+    const prepared = await compressImageFile(file);
+    const formData = new FormData();
+    formData.append('image', prepared);
+    const res = await api.post('/uploads/product-image', formData);
+    return res.data;
+  }
+
   async function handleImageUpload(e) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     setError('');
+    setPreviewError(false);
     setUploadingImage(true);
     try {
-      const formData = new FormData();
-      formData.append('image', file);
-      const res = await api.post('/uploads/product-image', formData);
-      setProductForm((f) => ({ ...f, imageUrl: res.data.imageUrl }));
-      flashNotice('Photo uploaded! Click Add Item to save.');
+      const data = await uploadPhoto(file);
+      setProductForm((f) => ({ ...f, imageUrl: data.imageUrl }));
+      flashNotice(
+        data.storage === 'cloudinary'
+          ? 'Photo uploaded to cloud! Click Add Item to save.'
+          : 'Photo uploaded! Click Add Item to save.'
+      );
     } catch (err) {
       setError(getErrorMessage(err, 'Could not upload photo'));
     } finally {
       setUploadingImage(false);
+    }
+  }
+
+  async function handleEditImageUpload(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setError('');
+    setUploadingEditImage(true);
+    try {
+      const data = await uploadPhoto(file);
+      setEditForm((f) => ({ ...f, imageUrl: data.imageUrl }));
+      flashNotice('New photo uploaded! Click Save to keep.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not upload photo'));
+    } finally {
+      setUploadingEditImage(false);
     }
   }
 
@@ -176,9 +260,19 @@ export default function ShopkeeperDashboardPage() {
       const res = await api.post('/products', {
         ...productForm,
         price: Number(productForm.price),
+        stockQty: productForm.stockQty === '' ? null : Number(productForm.stockQty),
+        imageUrl: normalizeImageUrl(productForm.imageUrl),
       });
       setProducts((prev) => [...prev, res.data.product]);
-      setProductForm({ name: '', price: '', unit: '', category: 'General', imageUrl: '' });
+      setProductForm({
+        name: '',
+        price: '',
+        unit: '',
+        category: 'General',
+        stockQty: '',
+        imageUrl: '',
+      });
+      setPreviewError(false);
       flashNotice('Product added to catalog');
     } catch (err) {
       setError(getErrorMessage(err, 'Could not add product'));
@@ -202,6 +296,11 @@ export default function ShopkeeperDashboardPage() {
       price: String(product.price),
       unit: product.unit,
       category: product.category || 'General',
+      stockQty:
+        product.stockQty !== null && product.stockQty !== undefined
+          ? String(product.stockQty)
+          : '',
+      imageUrl: product.imageUrl || '',
     });
   }
 
@@ -211,6 +310,8 @@ export default function ShopkeeperDashboardPage() {
       const res = await api.patch(`/products/${productId}`, {
         ...editForm,
         price: Number(editForm.price),
+        stockQty: editForm.stockQty === '' ? null : Number(editForm.stockQty),
+        imageUrl: normalizeImageUrl(editForm.imageUrl),
       });
       setProducts((prev) => prev.map((p) => (p._id === productId ? res.data.product : p)));
       setEditingProductId(null);
@@ -239,7 +340,7 @@ export default function ShopkeeperDashboardPage() {
       const res = await api.post('/auth/delivery-men', riderForm);
       setDeliveryMen((prev) => [...prev, res.data.deliveryMan]);
       setRiderForm({ name: '', phone: '', password: '' });
-      flashNotice('Delivery rider added! Share their phone and password so they can log in.');
+      flashNotice('Delivery rider added! Share their phone so they can sign in via OTP.');
     } catch (err) {
       setError(getErrorMessage(err, 'Could not add delivery rider'));
     }
@@ -277,7 +378,7 @@ export default function ShopkeeperDashboardPage() {
 
   if (!shop) {
     return (
-      <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#141417] p-7 shadow-2xl animate-fade-up">
+      <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#141417] p-6 shadow-2xl animate-fade-up sm:p-7">
         <div className="flex items-center gap-2.5 text-[#D4AF37]">
           <Store className="h-6 w-6" />
           <h1 className="font-serif text-2xl font-semibold text-[#F5F2EB]">
@@ -301,7 +402,7 @@ export default function ShopkeeperDashboardPage() {
               <input
                 type="text"
                 required
-                placeholder="e.g. Sharma Kirana Store"
+                placeholder="e.g. Sharma Toy & Gifting"
                 value={shopForm.name}
                 onChange={(e) => setShopForm((f) => ({ ...f, name: e.target.value }))}
                 className={INPUT_CLASS}
@@ -409,7 +510,7 @@ export default function ShopkeeperDashboardPage() {
             type="submit"
             className="w-full rounded-full bg-[#D4AF37] py-3 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158]"
           >
-            Create Shop & Open for Orders
+            Create Shop &amp; Open for Orders
           </button>
         </form>
       </div>
@@ -432,10 +533,10 @@ export default function ShopkeeperDashboardPage() {
   return (
     <div className="space-y-6 animate-fade-up">
       {/* Shop Header & Open/Close Toggle */}
-      <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#16161B] to-[#101014] p-6">
+      <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#16161B] to-[#101014] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
                 {shop.category}
               </span>
@@ -443,14 +544,24 @@ export default function ShopkeeperDashboardPage() {
                 {shop.area}, {shop.pincode}
               </span>
             </div>
-            <h1 className="mt-2 font-serif text-3xl font-semibold text-[#F5F2EB]">{shop.name}</h1>
+            <h1 className="mt-2 break-words font-serif text-2xl font-semibold text-[#F5F2EB] sm:text-3xl">
+              {shop.name}
+            </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEditingShop((e) => !e)}
+              className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3 py-2 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]/50"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              {editingShop ? 'Close Edit' : 'Edit Shop'}
+            </button>
             <button
               type="button"
               onClick={loadDashboard}
-              className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3.5 py-2 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]/50"
+              className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3 py-2 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]/50"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Refresh
@@ -458,38 +569,130 @@ export default function ShopkeeperDashboardPage() {
             <button
               type="button"
               onClick={handleToggleOpen}
-              className={`rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+              className={`rounded-full px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition ${
                 shop.isOpen
                   ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
                   : 'border border-red-500/40 bg-red-500/15 text-red-300 hover:bg-red-500/25'
               }`}
             >
-              {shop.isOpen ? 'Shop OPEN • Tap to Close' : 'Shop CLOSED • Tap to Open'}
+              {shop.isOpen ? 'Shop OPEN' : 'Shop CLOSED'}
             </button>
           </div>
         </div>
 
+        {/* Inline Edit Shop Details */}
+        {editingShop && (
+          <form
+            onSubmit={handleSaveShopEdit}
+            className="mt-5 grid gap-3 rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-4 sm:grid-cols-12"
+          >
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] text-stone-400">Shop Name</label>
+              <input
+                type="text"
+                required
+                value={shopForm.name}
+                onChange={(e) => setShopForm((f) => ({ ...f, name: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] text-stone-400">Category</label>
+              <select
+                value={shopForm.category}
+                onChange={(e) => setShopForm((f) => ({ ...f, category: e.target.value }))}
+                className={INPUT_CLASS}
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] text-stone-400">Pincode</label>
+              <input
+                type="text"
+                required
+                maxLength={6}
+                value={shopForm.pincode}
+                onChange={(e) => setShopForm((f) => ({ ...f, pincode: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] text-stone-400">Area / Town</label>
+              <input
+                type="text"
+                required
+                value={shopForm.area}
+                onChange={(e) => setShopForm((f) => ({ ...f, area: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] text-stone-400">Delivery Fee (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={shopForm.deliveryFee}
+                onChange={(e) => setShopForm((f) => ({ ...f, deliveryFee: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] text-stone-400">Min Order (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={shopForm.minOrder}
+                onChange={(e) => setShopForm((f) => ({ ...f, minOrder: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-9">
+              <label className="mb-1 block text-[11px] text-stone-400">Address</label>
+              <input
+                type="text"
+                required
+                value={shopForm.address}
+                onChange={(e) => setShopForm((f) => ({ ...f, address: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="flex items-end sm:col-span-3">
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-[#D4AF37] py-2.5 text-xs font-bold uppercase tracking-wider text-black hover:bg-[#E5C158]"
+              >
+                Save Shop
+              </button>
+            </div>
+          </form>
+        )}
+
         {/* Summary KPIs */}
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-4">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-3.5 sm:p-4">
             <p className="text-[11px] uppercase tracking-wider text-stone-400">Active Orders</p>
             <p className="mt-1 font-serif text-2xl font-semibold text-[#F5F2EB]">
               {activeOrdersCount}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-4">
+          <div className="rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-3.5 sm:p-4">
             <p className="text-[11px] uppercase tracking-wider text-stone-400">Catalog Items</p>
             <p className="mt-1 font-serif text-2xl font-semibold text-[#F5F2EB]">
               {products.length}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-4">
+          <div className="rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-3.5 sm:p-4">
             <p className="text-[11px] uppercase tracking-wider text-stone-400">My Riders</p>
             <p className="mt-1 font-serif text-2xl font-semibold text-[#F5F2EB]">
               {deliveryMen.length}
             </p>
           </div>
-          <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-4">
+          <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3.5 sm:p-4">
             <p className="text-[11px] uppercase tracking-wider text-[#D4AF37]">COD Cash</p>
             <p className="mt-1 font-serif text-2xl font-semibold text-[#D4AF37]">
               ₹{totalCashCollected}
@@ -510,11 +713,11 @@ export default function ShopkeeperDashboardPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
+      <div className="flex gap-2 overflow-x-auto border-b border-white/10 pb-3">
         {[
           { id: 'orders', label: `Orders (${orders.length})`, icon: CheckCircle2 },
           { id: 'products', label: `Products (${products.length})`, icon: Package },
-          { id: 'riders', label: `My Delivery Team (${deliveryMen.length})`, icon: Truck },
+          { id: 'riders', label: `Delivery Team (${deliveryMen.length})`, icon: Truck },
         ].map((tab) => {
           const Icon = tab.icon;
           return (
@@ -522,7 +725,7 @@ export default function ShopkeeperDashboardPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-wider transition ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-wider transition ${
                 activeTab === tab.id
                   ? 'bg-[#D4AF37] text-black'
                   : 'border border-white/10 bg-[#141417] text-stone-300 hover:border-[#D4AF37]/40'
@@ -544,19 +747,16 @@ export default function ShopkeeperDashboardPage() {
             </div>
           ) : (
             orders.map((order) => (
-              <div
-                key={order._id}
-                className="rounded-2xl border border-white/10 bg-[#141417] p-5"
-              >
+              <div key={order._id} className="rounded-2xl border border-white/10 bg-[#141417] p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-semibold text-[#F5F2EB]">
                       {order.customerId?.name || 'Customer'} •{' '}
                       <a href={`tel:${order.address.phone}`} className="text-[#D4AF37] underline">
                         {order.address.phone}
                       </a>
                     </p>
-                    <p className="mt-0.5 text-xs text-stone-400">
+                    <p className="mt-0.5 break-words text-xs text-stone-400">
                       {order.address.street} ({order.address.landmark})
                     </p>
                     <p className="mt-0.5 text-[11px] text-stone-500">
@@ -578,7 +778,7 @@ export default function ShopkeeperDashboardPage() {
                   </div>
                 </div>
 
-                <ul className="mt-3 rounded-xl border border-white/5 bg-[#0A0A0B]/70 p-3 text-xs text-stone-300 space-y-1">
+                <ul className="mt-3 space-y-1 rounded-xl border border-white/5 bg-[#0A0A0B]/70 p-3 text-xs text-stone-300">
                   {order.items.map((item, idx) => (
                     <li key={idx}>
                       {item.qty}× {item.name} — ₹{item.price * item.qty}
@@ -677,12 +877,12 @@ export default function ShopkeeperDashboardPage() {
         <section className="space-y-5">
           <form
             onSubmit={handleAddProduct}
-            className="grid gap-3 rounded-2xl border border-white/10 bg-[#141417] p-5 sm:grid-cols-12"
+            className="grid gap-3 rounded-2xl border border-white/10 bg-[#141417] p-4 sm:grid-cols-12 sm:p-5"
           >
             <input
               type="text"
               required
-              placeholder="Item name (e.g. Aashirvaad Atta)"
+              placeholder="Item name (e.g. Gift Teddy)"
               value={productForm.name}
               onChange={(e) => setProductForm((f) => ({ ...f, name: e.target.value }))}
               className={`${INPUT_CLASS} sm:col-span-4`}
@@ -699,9 +899,17 @@ export default function ShopkeeperDashboardPage() {
             <input
               type="text"
               required
-              placeholder="Unit (5 kg, 1 L)"
+              placeholder="Unit (1 pc, 5 kg)"
               value={productForm.unit}
               onChange={(e) => setProductForm((f) => ({ ...f, unit: e.target.value }))}
+              className={`${INPUT_CLASS} sm:col-span-2`}
+            />
+            <input
+              type="number"
+              min={0}
+              placeholder="Stock Qty (blank=∞)"
+              value={productForm.stockQty}
+              onChange={(e) => setProductForm((f) => ({ ...f, stockQty: e.target.value }))}
               className={`${INPUT_CLASS} sm:col-span-2`}
             />
             <input
@@ -711,19 +919,11 @@ export default function ShopkeeperDashboardPage() {
               onChange={(e) => setProductForm((f) => ({ ...f, category: e.target.value }))}
               className={`${INPUT_CLASS} sm:col-span-2`}
             />
-            <button
-              type="submit"
-              disabled={uploadingImage}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] disabled:opacity-60 sm:col-span-2"
-            >
-              <Plus className="h-4 w-4" />
-              Add Item
-            </button>
 
-            <div className="flex flex-wrap items-center gap-3 sm:col-span-12">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3.5 py-1.5 text-xs font-medium text-stone-200 transition hover:border-[#D4AF37]/50">
+            <div className="flex flex-wrap items-center gap-3 sm:col-span-10">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3.5 py-2 text-xs font-medium text-stone-200 transition hover:border-[#D4AF37]/50">
                 <ImagePlus className="h-4 w-4 text-[#D4AF37]" />
-                <span>{uploadingImage ? 'Uploading...' : 'Upload Photo (Optional)'}</span>
+                <span>{uploadingImage ? 'Uploading...' : 'Upload Photo'}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -733,19 +933,40 @@ export default function ShopkeeperDashboardPage() {
               </label>
               <input
                 type="text"
-                placeholder="Or paste image URL (optional)"
+                placeholder="Or paste direct image URL / Google Drive link"
                 value={productForm.imageUrl}
-                onChange={(e) => setProductForm((f) => ({ ...f, imageUrl: e.target.value }))}
-                className="flex-1 rounded-full border border-white/10 bg-[#1A1A1F] px-3.5 py-1.5 text-xs text-[#F5F2EB] placeholder:text-stone-500"
+                onChange={(e) => {
+                  setPreviewError(false);
+                  setProductForm((f) => ({ ...f, imageUrl: e.target.value }));
+                }}
+                className="min-w-[180px] flex-1 rounded-full border border-white/10 bg-[#1A1A1F] px-3.5 py-2 text-xs text-[#F5F2EB] placeholder:text-stone-500"
               />
               {productForm.imageUrl && (
-                <img
-                  src={productForm.imageUrl}
-                  alt="Preview"
-                  className="h-9 w-9 rounded-lg border border-white/15 object-cover"
-                />
+                <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-white/15">
+                  <ProductImage
+                    src={productForm.imageUrl}
+                    alt={productForm.name || 'Preview'}
+                    onLoadError={() => setPreviewError(true)}
+                  />
+                </div>
               )}
             </div>
+
+            <button
+              type="submit"
+              disabled={uploadingImage}
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] disabled:opacity-60 sm:col-span-2"
+            >
+              <Plus className="h-4 w-4" />
+              Add Item
+            </button>
+
+            {previewError && productForm.imageUrl && (
+              <p className="text-xs text-amber-300 sm:col-span-12">
+                Could not preview this URL — make sure it is a direct image link (or upload a file
+                using the button above).
+              </p>
+            )}
           </form>
 
           {products.length === 0 ? (
@@ -757,43 +978,75 @@ export default function ShopkeeperDashboardPage() {
               {products.map((product) => (
                 <div key={product._id} className="p-4">
                   {editingProductId === product._id ? (
-                    <div className="grid gap-2 sm:grid-cols-12">
+                    <div className="grid gap-2.5 sm:grid-cols-12">
                       <input
                         type="text"
+                        placeholder="Item name"
                         value={editForm.name}
                         onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
                         className={`${INPUT_CLASS} sm:col-span-4`}
                       />
                       <input
                         type="number"
+                        placeholder="Price"
                         value={editForm.price}
                         onChange={(e) => setEditForm((f) => ({ ...f, price: e.target.value }))}
                         className={`${INPUT_CLASS} sm:col-span-2`}
                       />
                       <input
                         type="text"
+                        placeholder="Unit"
                         value={editForm.unit}
                         onChange={(e) => setEditForm((f) => ({ ...f, unit: e.target.value }))}
                         className={`${INPUT_CLASS} sm:col-span-2`}
                       />
                       <input
+                        type="number"
+                        min={0}
+                        placeholder="Stock (blank=∞)"
+                        value={editForm.stockQty}
+                        onChange={(e) => setEditForm((f) => ({ ...f, stockQty: e.target.value }))}
+                        className={`${INPUT_CLASS} sm:col-span-2`}
+                      />
+                      <input
                         type="text"
+                        placeholder="Category"
                         value={editForm.category}
                         onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}
                         className={`${INPUT_CLASS} sm:col-span-2`}
                       />
-                      <div className="flex gap-1.5 sm:col-span-2">
+                      <div className="flex flex-wrap items-center gap-2 sm:col-span-9">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3 py-1.5 text-xs text-stone-200">
+                          <ImagePlus className="h-3.5 w-3.5 text-[#D4AF37]" />
+                          <span>{uploadingEditImage ? 'Uploading...' : 'Upload Photo'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleEditImageUpload}
+                            className="hidden"
+                          />
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Image URL"
+                          value={editForm.imageUrl}
+                          onChange={(e) => setEditForm((f) => ({ ...f, imageUrl: e.target.value }))}
+                          className="min-w-[160px] flex-1 rounded-full border border-white/10 bg-[#1A1A1F] px-3 py-1.5 text-xs text-[#F5F2EB]"
+                        />
+                      </div>
+                      <div className="flex gap-1.5 sm:col-span-3">
                         <button
                           type="button"
+                          disabled={uploadingEditImage}
                           onClick={() => handleSaveEdit(product._id)}
-                          className="flex-1 rounded-xl bg-[#D4AF37] px-2 py-1.5 text-xs font-bold text-black"
+                          className="flex-1 rounded-xl bg-[#D4AF37] px-2 py-2 text-xs font-bold text-black disabled:opacity-60"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingProductId(null)}
-                          className="rounded-xl border border-white/15 px-2.5 py-1.5 text-xs text-stone-300"
+                          className="rounded-xl border border-white/15 px-3 py-2 text-xs text-stone-300"
                         >
                           Cancel
                         </button>
@@ -801,27 +1054,26 @@ export default function ShopkeeperDashboardPage() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        {product.imageUrl && (
-                          <img
-                            src={product.imageUrl}
-                            alt={product.name}
-                            className="h-12 w-12 rounded-xl border border-white/10 object-cover"
-                          />
-                        )}
-                        <div>
-                          <p className="font-medium text-[#F5F2EB]">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/10">
+                          <ProductImage src={product.imageUrl} alt={product.name} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-[#F5F2EB]">
                             {product.name}{' '}
                             <span className="text-xs text-stone-400">({product.unit})</span>
                           </p>
                           <p className="text-xs text-stone-400">
                             {product.category || 'General'} •{' '}
                             <strong className="text-[#D4AF37]">₹{product.price}</strong>
+                            {product.stockQty !== null && product.stockQty !== undefined
+                              ? ` • Stock: ${product.stockQty} left`
+                              : ' • Unlimited stock'}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => handleToggleStock(product._id)}
@@ -936,7 +1188,7 @@ export default function ShopkeeperDashboardPage() {
               deliveryMen.map((rider) => (
                 <div
                   key={rider._id}
-                  className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#141417] p-4"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#141417] p-4"
                 >
                   <div>
                     <p className="font-semibold text-[#F5F2EB]">{rider.name}</p>

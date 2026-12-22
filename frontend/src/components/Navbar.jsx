@@ -1,4 +1,4 @@
-import { Download, LogOut, ShoppingBag, Store, Truck, User } from 'lucide-react';
+import { Download, LogOut, Menu, ShoppingBag, Store, Truck, User, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -11,6 +11,7 @@ export default function Navbar() {
   const { connected } = useSocket();
   const navigate = useNavigate();
   const [installPrompt, setInstallPrompt] = useState(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     function handleBeforeInstall(e) {
@@ -27,28 +28,34 @@ export default function Navbar() {
     await installPrompt.prompt();
     await installPrompt.userChoice;
     setInstallPrompt(null);
+    setMobileOpen(false);
   }
 
   function handleLogout() {
+    setMobileOpen(false);
     logout();
     navigate('/login');
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0A0A0B]/85 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-        <Link to="/" className="group flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 font-serif text-sm font-bold text-[#D4AF37] transition group-hover:bg-[#D4AF37] group-hover:text-black">
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0A0A0B]/90 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+        <Link
+          to="/"
+          onClick={() => setMobileOpen(false)}
+          className="group flex min-w-0 items-center gap-2.5"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 font-serif text-sm font-bold text-[#D4AF37] transition group-hover:bg-[#D4AF37] group-hover:text-black">
             RW
           </span>
-          <div className="flex items-center gap-2">
-            <span className="font-serif text-xl font-semibold tracking-wide text-[#F5F2EB]">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-serif text-lg font-semibold tracking-wide text-[#F5F2EB] sm:text-xl">
               RationWala
             </span>
             {user && (
               <span
                 title={connected ? 'Live real-time updates connected' : 'Connecting live updates...'}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
+                className={`hidden items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider sm:inline-flex ${
                   connected
                     ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                     : 'border-white/10 bg-white/5 text-stone-400'
@@ -65,7 +72,8 @@ export default function Navbar() {
           </div>
         </Link>
 
-        <nav className="flex items-center gap-2 sm:gap-4 text-xs font-medium tracking-wide">
+        {/* Desktop Nav */}
+        <nav className="hidden items-center gap-3 text-xs font-medium tracking-wide md:flex">
           {installPrompt && (
             <button
               type="button"
@@ -73,7 +81,7 @@ export default function Navbar() {
               className="flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1.5 text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black"
             >
               <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Install</span>
+              <span>Install</span>
             </button>
           )}
 
@@ -91,7 +99,7 @@ export default function Navbar() {
                   className="flex items-center gap-1.5 rounded-full px-3 py-1.5 uppercase tracking-wider text-stone-300 transition hover:text-[#D4AF37]"
                 >
                   <ShoppingBag className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Orders</span>
+                  <span>Orders</span>
                 </Link>
               )}
               <button
@@ -132,7 +140,7 @@ export default function Navbar() {
 
           {user ? (
             <div className="flex items-center gap-2 border-l border-white/10 pl-3">
-              <span className="hidden items-center gap-1.5 text-xs text-stone-400 sm:flex">
+              <span className="flex items-center gap-1.5 text-xs text-stone-400">
                 <User className="h-3.5 w-3.5 text-[#D4AF37]" />
                 {user.name}
               </span>
@@ -142,7 +150,7 @@ export default function Navbar() {
                 className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-stone-300 transition hover:border-white/30 hover:text-white"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sign Out</span>
+                <span>Sign Out</span>
               </button>
             </div>
           ) : (
@@ -162,7 +170,128 @@ export default function Navbar() {
             </div>
           )}
         </nav>
+
+        {/* Mobile Compact Actions */}
+        <div className="flex shrink-0 items-center gap-2 md:hidden">
+          {(!user || user.role === 'customer') && (
+            <button
+              type="button"
+              onClick={openDrawer}
+              className="flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1.5 text-xs font-medium text-[#F5F2EB]"
+            >
+              <ShoppingBag className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>{itemsCount}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((o) => !o)}
+            aria-label="Toggle menu"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#141417] text-stone-200"
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
+
+      {/* Mobile Dropdown Drawer */}
+      {mobileOpen && (
+        <div className="border-t border-white/10 bg-[#111114] px-4 py-4 md:hidden">
+          <div className="flex flex-col gap-2 text-sm">
+            {user && (
+              <div className="mb-1 flex items-center justify-between rounded-xl border border-white/10 bg-[#18181D] px-3 py-2 text-xs">
+                <span className="flex items-center gap-2 text-stone-200">
+                  <User className="h-3.5 w-3.5 text-[#D4AF37]" />
+                  {user.name} ({user.role})
+                </span>
+                <span className={connected ? 'text-emerald-400' : 'text-stone-400'}>
+                  {connected ? '● Live' : '● Sync'}
+                </span>
+              </div>
+            )}
+
+            {(!user || user.role === 'customer') && (
+              <>
+                <Link
+                  to="/"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-xl px-3 py-2 text-stone-200 hover:bg-white/5"
+                >
+                  Browse Local Shops
+                </Link>
+                {user && (
+                  <Link
+                    to="/orders"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-xl px-3 py-2 text-stone-200 hover:bg-white/5"
+                  >
+                    My Orders
+                  </Link>
+                )}
+              </>
+            )}
+
+            {user?.role === 'shopkeeper' && (
+              <Link
+                to="/shopkeeper"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-xl bg-[#D4AF37]/10 px-3 py-2 font-medium text-[#D4AF37]"
+              >
+                Shop Atelier Dashboard
+              </Link>
+            )}
+
+            {user?.role === 'delivery' && (
+              <Link
+                to="/delivery"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-xl bg-sky-500/10 px-3 py-2 font-medium text-sky-300"
+              >
+                Rider Deliveries Panel
+              </Link>
+            )}
+
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                className="flex items-center gap-2 rounded-xl border border-[#D4AF37]/30 px-3 py-2 text-left text-[#D4AF37]"
+              >
+                <Download className="h-4 w-4" />
+                Install RationWala App
+              </button>
+            )}
+
+            {user ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="mt-1 flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-left text-stone-300"
+              >
+                <LogOut className="h-4 w-4" />
+                Sign Out
+              </button>
+            ) : (
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <Link
+                  to="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-full border border-white/15 py-2 text-center text-xs font-semibold text-stone-200"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-full bg-[#D4AF37] py-2 text-center text-xs font-bold text-black"
+                >
+                  Sign Up
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

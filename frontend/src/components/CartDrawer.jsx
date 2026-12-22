@@ -1,6 +1,7 @@
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext.jsx';
+import ProductImage from './ProductImage.jsx';
 
 export default function CartDrawer() {
   const { cart, drawerOpen, closeDrawer, updateQty, clearCart, itemsTotal } = useCart();
@@ -75,27 +76,22 @@ export default function CartDrawer() {
                   key={product._id}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#18181D] p-3.5"
                 >
-                  <div className="flex items-center gap-3">
-                    {product.imageUrl ? (
-                      <img
-                        src={product.imageUrl}
-                        alt={product.name}
-                        className="h-12 w-12 rounded-xl border border-white/10 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 bg-white/5 font-serif text-sm text-[#D4AF37]">
-                        {product.name.slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
-                    <div>
-                      <p className="text-sm font-medium text-[#F5F2EB]">{product.name}</p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/10">
+                      <ProductImage src={product.imageUrl} alt={product.name} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-[#F5F2EB]">{product.name}</p>
                       <p className="text-xs text-stone-400">
                         {product.unit} • ₹{product.price}
+                        {product.stockQty !== null && product.stockQty !== undefined
+                          ? ` • Max ${product.stockQty}`
+                          : ''}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-col items-end gap-1.5">
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
                     <span className="text-sm font-semibold text-[#D4AF37]">
                       ₹{product.price * qty}
                     </span>
@@ -110,8 +106,13 @@ export default function CartDrawer() {
                       <span className="min-w-4 text-center text-xs font-semibold">{qty}</span>
                       <button
                         type="button"
+                        disabled={
+                          product.stockQty !== null &&
+                          product.stockQty !== undefined &&
+                          qty >= product.stockQty
+                        }
                         onClick={() => updateQty(product._id, 1)}
-                        className="p-1 text-stone-300 hover:text-white"
+                        className="p-1 text-stone-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Plus className="h-3 w-3" />
                       </button>

@@ -1,5 +1,15 @@
 import Product from '../models/Product.js';
 import Shop from '../models/Shop.js';
+import { normalizeImageUrl } from '../utils/imageUrl.js';
+
+function parseStockQty(raw) {
+  if (raw === '' || raw === null || raw === undefined) return null;
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num < 0) {
+    throw new Error('Stock quantity must be a whole number (0 or more)');
+  }
+  return num;
+}
 
 async function getOwnedProduct(ownerId, productId) {
   const shop = await Shop.findOne({ ownerId });
@@ -26,22 +36,26 @@ export async function createProduct(req, res) {
       return res.status(400).json({ message: 'Create your shop profile before adding products' });
     }
 
-    const { name, price, unit, category, inStock = true, imageUrl = '' } = req.body;
+    const { name, price, unit, category, inStock = true, stockQty, imageUrl = '' } = req.body;
+    const parsedStock = parseStockQty(stockQty);
+
     const product = await Product.create({
       shopId: shop._id,
       name,
       price,
       unit,
       category,
-      inStock,
-      imageUrl,
+      stockQty: parsedStock,
+      inStock: parsedStock === 0 ? false : inStock,
+      imageUrl: normalizeImageUrl(imageUrl),
     });
 
     return res.status(201).json({ product });
   } catch (error) {
-    if (error.name === 'ValidationError') {
-      const firstMsg = Object.values(error.errors)[0]?.message || 'Validation failed';
-      return res.status(400).json({ message: firstMsg });
+    if (error.name === 'ValidationError' || error.message?.includes('Stock quantity')) {
+      const firstMsg =
+        error.errors ? Object.values(error.errors)[0]?.message : error.message;
+      return res.status(400).json({ message: firstMsg || 'Validation failed' });
     }
     console.error('Create product error:', error);
     return res.status(500).json({ message: 'Server error creating product' });
@@ -60,19 +74,34 @@ export async function updateProduct(req, res) {
     );
     if (errorMsg) return res.status(errorStatus).json({ message: errorMsg });
 
-    const allowedFields = ['name', 'price', 'unit', 'category', 'inStock', 'imageUrl'];
+    const allowedFields = ['name', 'price', 'unit', 'category', 'inStock'];
     for (const field of allowedFields) {
       if (req.body[field] !== undefined) {
         product[field] = req.body[field];
       }
     }
 
+    if (req.body.imageUrl !== undefined) {
+      product.imageUrl = normalizeImageUrl(req.body.imageUrl);
+    }
+
+    if (req.body.stockQty !== undefined) {
+      const parsedStock = parseStockQty(req.body.stockQty);
+      product.stockQty = parsedStock;
+      if (parsedStock === 0) {
+        product.inStock = false;
+      } else if (parsedStock !== null && parsedStock > 0 && req.body.inStock === undefined) {
+        product.inStock = true;
+      }
+    }
+
     await product.save();
     return res.json({ product });
   } catch (error) {
-    if (error.name === 'ValidationError') {
-      const firstMsg = Object.values(error.errors)[0]?.message || 'Validation failed';
-      return res.status(400).json({ message: firstMsg });
+    if (error.name === 'ValidationError' || error.message?.includes('Stock quantity')) {
+      const firstMsg =
+        error.errors ? Object.values(error.errors)[0]?.message : error.message;
+      return res.status(400).json({ message: firstMsg || 'Validation failed' });
     }
     console.error('Update product error:', error);
     return res.status(500).json({ message: 'Server error updating product' });

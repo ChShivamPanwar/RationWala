@@ -3,7 +3,16 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
 
-const SHOP_CATEGORIES = ['All', 'Kirana', 'Dairy', 'Bakery', 'Medical', 'Vegetables', 'Other'];
+const SHOP_CATEGORIES = [
+  'All',
+  'Kirana',
+  'Dairy',
+  'Bakery',
+  'Medical',
+  'Vegetables',
+  'Toy & Gifting',
+  'Other',
+];
 
 export default function HomePage() {
   const [shops, setShops] = useState([]);

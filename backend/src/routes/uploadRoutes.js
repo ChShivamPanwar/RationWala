@@ -10,51 +10,51 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadDir = path.resolve(__dirname, '../../uploads');
 fs.mkdirSync(uploadDir, { recursive: true });
 
-function isCloudinaryConfigured() {
-  return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET
-  );
+function getCloudinaryConfig() {
+  const cloud_name = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  const api_key = process.env.CLOUDINARY_API_KEY?.trim();
+  const api_secret = process.env.CLOUDINARY_API_SECRET?.trim();
+  if (cloud_name && api_key && api_secret) {
+    return { cloud_name, api_key, api_secret };
+  }
+  return null;
 }
 
-const diskStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadDir),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
-    const safeName = `${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`;
-    cb(null, safeName);
+function makeSafeFilename(originalName) {
+  const ext = path.extname(originalName || '').toLowerCase() || '.jpg';
+  return `${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`;
+}
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB max for mobile camera photos
+  fileFilter: (_req, file, cb) => {
+    const allowed = [
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'image/avif',
+      'image/heic',
+      'image/heif',
+    ];
+    if (!allowed.includes(file.mimetype?.toLowerCase())) {
+      return cb(new Error('Please select a valid image file (JPG, PNG, WebP, HEIC, or GIF)'));
+    }
+    cb(null, true);
   },
-});
+}).single('image');
 
-const memoryStorage = multer.memoryStorage();
-
-function createUploadMiddleware() {
-  return multer({
-    storage: isCloudinaryConfigured() ? memoryStorage : diskStorage,
-    limits: { fileSize: 3 * 1024 * 1024 }, // 3 MB max
-    fileFilter: (_req, file, cb) => {
-      const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-      if (!allowed.includes(file.mimetype)) {
-        return cb(new Error('Only JPG, PNG, WebP, or GIF images are allowed'));
-      }
-      cb(null, true);
-    },
-  }).single('image');
-}
-
-function uploadBufferToCloudinary(buffer) {
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-  });
+function uploadBufferToCloudinary(buffer, config) {
+  cloudinary.config(config);
 
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
         folder: 'rationwala/products',
-        transformation: [{ width: 800, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
+        resource_type: 'image',
+        transformation: [{ width: 900, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
       },
       (err, result) => {
         if (err) return reject(err);
@@ -65,14 +65,20 @@ function uploadBufferToCloudinary(buffer) {
   });
 }
 
+function saveLocally(file) {
+  const filename = makeSafeFilename(file.originalname);
+  fs.writeFileSync(path.join(uploadDir, filename), file.buffer);
+  return `/uploads/${filename}`;
+}
+
 const router = express.Router();
 
 /**
  * POST /api/uploads/product-image
- * Uploads to Cloudinary when configured, otherwise falls back to local /uploads/.
+ * Uploads to Cloudinary when configured; automatically falls back to local /uploads/
+ * if Cloudinary keys are absent or misconfigured so shopkeepers are never blocked.
  */
 router.post('/product-image', protect, authorize('shopkeeper'), (req, res) => {
-  const upload = createUploadMiddleware();
   upload(req, res, async (err) => {
     if (err) {
       return res.status(400).json({ message: err.message || 'Image upload failed' });
@@ -81,17 +87,27 @@ router.post('/product-image', protect, authorize('shopkeeper'), (req, res) => {
       return res.status(400).json({ message: 'No image file provided' });
     }
 
-    if (isCloudinaryConfigured()) {
+    const cloudConfig = getCloudinaryConfig();
+    if (cloudConfig) {
       try {
-        const result = await uploadBufferToCloudinary(req.file.buffer);
+        const result = await uploadBufferToCloudinary(req.file.buffer, cloudConfig);
         return res.status(201).json({ imageUrl: result.secure_url, storage: 'cloudinary' });
       } catch (cloudErr) {
-        console.error('Cloudinary upload error:', cloudErr);
-        return res.status(502).json({ message: 'Cloud image upload failed' });
+        console.warn(
+          'Cloudinary upload failed, falling back to local storage:',
+          cloudErr?.message || cloudErr
+        );
+        const localUrl = saveLocally(req.file);
+        return res.status(201).json({
+          imageUrl: localUrl,
+          storage: 'local-fallback',
+          warning: 'Cloud upload failed; saved locally instead. Check Cloudinary API Secret.',
+        });
       }
     }
 
-    return res.status(201).json({ imageUrl: `/uploads/${req.file.filename}`, storage: 'local' });
+    const localUrl = saveLocally(req.file);
+    return res.status(201).json({ imageUrl: localUrl, storage: 'local' });
   });
 });
 

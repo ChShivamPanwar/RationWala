@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import Shop from '../models/Shop.js';
 import User from '../models/User.js';
+import { sendOtpSms } from '../utils/sms.js';
 
 function signToken(user) {
   if (!process.env.JWT_SECRET) {
@@ -158,5 +159,85 @@ export async function toggleAvailability(req, res) {
   } catch (error) {
     console.error('Toggle availability error:', error);
     return res.status(500).json({ message: 'Server error updating availability' });
+  }
+}
+
+/**
+ * POST /api/auth/request-otp
+ * Generates a 6-digit login OTP (valid 5 mins) for a registered phone number.
+ */
+export async function requestLoginOtp(req, res) {
+  try {
+    const phone = String(req.body.phone || '').trim();
+    if (!/^[0-9]{10}$/.test(phone)) {
+      return res.status(400).json({ message: 'Enter a valid 10-digit registered phone number' });
+    }
+
+    const user = await User.findOne({ phone });
+    if (!user) {
+      return res.status(404).json({
+        message: 'No account found with this phone number. Please sign up first.',
+      });
+    }
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    user.loginOtpHash = await bcrypt.hash(otp, 8);
+    user.loginOtpExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    await user.save();
+
+    const smsResult = await sendOtpSms(phone, otp);
+    return res.json({
+      message:
+        smsResult.channel === 'sms'
+          ? 'OTP sent to your registered phone number'
+          : 'OTP generated (SMS gateway not configured — using demo OTP)',
+      channel: smsResult.channel,
+      ...(smsResult.demoOtp ? { demoOtp: smsResult.demoOtp } : {}),
+    });
+  } catch (error) {
+    console.error('Request OTP error:', error);
+    return res.status(500).json({ message: 'Could not send login OTP' });
+  }
+}
+
+/**
+ * POST /api/auth/verify-otp
+ * Verifies the 6-digit phone OTP and returns a signed JWT + user profile.
+ */
+export async function verifyLoginOtp(req, res) {
+  try {
+    const phone = String(req.body.phone || '').trim();
+    const otp = String(req.body.otp || '').trim();
+
+    if (!phone || !otp) {
+      return res.status(400).json({ message: 'Phone number and 6-digit OTP are required' });
+    }
+
+    const user = await User.findOne({ phone });
+    if (!user || !user.loginOtpHash || !user.loginOtpExpiresAt) {
+      return res.status(400).json({ message: 'No active OTP found. Request a new OTP.' });
+    }
+
+    if (user.loginOtpExpiresAt.getTime() < Date.now()) {
+      user.loginOtpHash = null;
+      user.loginOtpExpiresAt = null;
+      await user.save();
+      return res.status(400).json({ message: 'OTP expired. Request a new one.' });
+    }
+
+    const isValid = await bcrypt.compare(otp, user.loginOtpHash);
+    if (!isValid) {
+      return res.status(401).json({ message: 'Invalid OTP' });
+    }
+
+    user.loginOtpHash = null;
+    user.loginOtpExpiresAt = null;
+    await user.save();
+
+    const token = signToken(user);
+    return res.json({ token, user });
+  } catch (error) {
+    console.error('Verify OTP error:', error);
+    return res.status(500).json({ message: 'Server error verifying OTP' });
   }
 }

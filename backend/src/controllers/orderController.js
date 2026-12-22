@@ -56,27 +56,37 @@ export async function createOrder(req, res) {
       return res.status(400).json({ message: 'This shop is currently closed' });
     }
 
-    const productIds = items.map((i) => i.productId);
+    const qtyByProduct = new Map();
+    for (const item of items) {
+      const qty = Number(item.qty);
+      if (!Number.isInteger(qty) || qty < 1) {
+        return res.status(400).json({ message: 'Each item quantity must be at least 1' });
+      }
+      const id = String(item.productId);
+      qtyByProduct.set(id, (qtyByProduct.get(id) || 0) + qty);
+    }
+
+    const productIds = Array.from(qtyByProduct.keys());
     const dbProducts = await Product.find({ _id: { $in: productIds }, shopId: shop._id });
     const productMap = new Map(dbProducts.map((p) => [p._id.toString(), p]));
 
     const orderItems = [];
     let itemsTotal = 0;
 
-    for (const item of items) {
-      const qty = Number(item.qty);
-      if (!Number.isInteger(qty) || qty < 1) {
-        return res.status(400).json({ message: 'Each item quantity must be at least 1' });
-      }
-
-      const dbProduct = productMap.get(String(item.productId));
+    for (const [productId, qty] of qtyByProduct.entries()) {
+      const dbProduct = productMap.get(productId);
       if (!dbProduct) {
         return res.status(400).json({
           message: 'All items in an order must belong to the selected shop',
         });
       }
-      if (!dbProduct.inStock) {
+      if (!dbProduct.inStock || (dbProduct.stockQty !== null && dbProduct.stockQty === 0)) {
         return res.status(400).json({ message: `${dbProduct.name} is currently out of stock` });
+      }
+      if (dbProduct.stockQty !== null && qty > dbProduct.stockQty) {
+        return res.status(400).json({
+          message: `Only ${dbProduct.stockQty} ${dbProduct.name} available in stock`,
+        });
       }
 
       orderItems.push({
@@ -92,6 +102,41 @@ export async function createOrder(req, res) {
       return res.status(400).json({
         message: `Minimum order amount for ${shop.name} is ₹${shop.minOrder}`,
       });
+    }
+
+    // Atomically decrement limited-stock products; roll back if any concurrent item runs out
+    const decremented = [];
+    for (const item of orderItems) {
+      const dbProduct = productMap.get(item.productId.toString());
+      if (dbProduct.stockQty === null) continue;
+
+      const updated = await Product.findOneAndUpdate(
+        {
+          _id: dbProduct._id,
+          inStock: true,
+          stockQty: { $gte: item.qty },
+        },
+        { $inc: { stockQty: -item.qty } },
+        { new: true }
+      );
+
+      if (!updated) {
+        for (const prev of decremented) {
+          await Product.updateOne(
+            { _id: prev.productId },
+            { $inc: { stockQty: prev.qty }, $set: { inStock: true } }
+          );
+        }
+        return res.status(400).json({
+          message: `Not enough stock left for ${dbProduct.name}`,
+        });
+      }
+
+      decremented.push({ productId: dbProduct._id, qty: item.qty });
+      if (updated.stockQty === 0) {
+        updated.inStock = false;
+        await updated.save();
+      }
     }
 
     const deliveryFee = shop.deliveryFee || 0;

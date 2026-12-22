@@ -31,6 +31,12 @@ export function CartProvider({ children }) {
   }
 
   function addToCart(product, shop) {
+    const maxStock = product.stockQty;
+    if (maxStock !== null && maxStock !== undefined && maxStock <= 0) {
+      window.alert(`${product.name} is out of stock.`);
+      return false;
+    }
+
     // Enforce Single-Shop Cart Rule: each shop uses its own delivery man
     if (cart.shop && cart.shop._id !== shop._id && cart.items.length > 0) {
       const confirmed = window.confirm(
@@ -45,10 +51,19 @@ export function CartProvider({ children }) {
       return true;
     }
 
+    const existing = cart.items.find((i) => i.product._id === product._id);
+    const currentQty = existing ? existing.qty : 0;
+    if (maxStock !== null && maxStock !== undefined && currentQty + 1 > maxStock) {
+      window.alert(`Only ${maxStock} ${product.name} available in stock.`);
+      return false;
+    }
+
     setCart((prev) => {
-      const existing = prev.items.find((i) => i.product._id === product._id);
-      const nextItems = existing
-        ? prev.items.map((i) => (i.product._id === product._id ? { ...i, qty: i.qty + 1 } : i))
+      const found = prev.items.find((i) => i.product._id === product._id);
+      const nextItems = found
+        ? prev.items.map((i) =>
+            i.product._id === product._id ? { product, qty: i.qty + 1 } : i
+          )
         : [...prev.items, { product, qty: 1 }];
 
       return {
@@ -60,6 +75,20 @@ export function CartProvider({ children }) {
   }
 
   function updateQty(productId, delta) {
+    const target = cart.items.find((i) => i.product._id === productId);
+    if (!target) return false;
+
+    const maxStock = target.product.stockQty;
+    if (
+      delta > 0 &&
+      maxStock !== null &&
+      maxStock !== undefined &&
+      target.qty + delta > maxStock
+    ) {
+      window.alert(`Only ${maxStock} ${target.product.name} available in stock.`);
+      return false;
+    }
+
     setCart((prev) => {
       const nextItems = prev.items
         .map((i) => (i.product._id === productId ? { ...i, qty: i.qty + delta } : i))
@@ -67,6 +96,7 @@ export function CartProvider({ children }) {
 
       return nextItems.length === 0 ? EMPTY_CART : { ...prev, items: nextItems };
     });
+    return true;
   }
 
   function clearCart() {

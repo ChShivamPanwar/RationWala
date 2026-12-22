@@ -28,10 +28,15 @@ const productSchema = new mongoose.Schema(
       default: 'General',
       trim: true,
     },
-    // Simple 1-tap toggle for local shops instead of tracking exact box counts
+    // Simple 1-tap toggle for local shops + optional exact stock limit
     inStock: {
       type: Boolean,
       default: true,
+    },
+    stockQty: {
+      type: Number,
+      default: null,
+      min: [0, 'Stock quantity cannot be negative'],
     },
     imageUrl: {
       type: String,

@@ -41,6 +41,15 @@ const userSchema = new mongoose.Schema(
       area: { type: String, trim: true, default: '' },
       pincode: { type: String, trim: true, default: '' },
     },
+    // Temporary hashed OTP for phone OTP login (expires in 5 mins)
+    loginOtpHash: {
+      type: String,
+      default: null,
+    },
+    loginOtpExpiresAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -48,6 +57,8 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform(_doc, ret) {
         delete ret.passwordHash;
+        delete ret.loginOtpHash;
+        delete ret.loginOtpExpiresAt;
         delete ret.__v;
         return ret;
       },

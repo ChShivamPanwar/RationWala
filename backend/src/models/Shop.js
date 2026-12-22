@@ -15,7 +15,7 @@ const shopSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ['Kirana', 'Dairy', 'Bakery', 'Medical', 'Vegetables', 'Other'],
+      enum: ['Kirana', 'Dairy', 'Bakery', 'Medical', 'Vegetables', 'Toy & Gifting', 'Other'],
       default: 'Kirana',
     },
     area: {

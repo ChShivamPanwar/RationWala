@@ -2,6 +2,7 @@ import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
+import ProductImage from '../components/ProductImage.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 
@@ -99,24 +100,23 @@ export default function CartPage() {
 
         <div className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-[#141417]">
           {cart.items.map(({ product, qty }) => (
-            <div key={product._id} className="flex items-center justify-between gap-3 p-4">
-              <div className="flex items-center gap-3">
-                {product.imageUrl && (
-                  <img
-                    src={product.imageUrl}
-                    alt={product.name}
-                    className="h-12 w-12 rounded-xl border border-white/10 object-cover"
-                  />
-                )}
-                <div>
-                  <h3 className="font-medium text-[#F5F2EB]">{product.name}</h3>
+            <div key={product._id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/10">
+                  <ProductImage src={product.imageUrl} alt={product.name} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="truncate font-medium text-[#F5F2EB]">{product.name}</h3>
                   <p className="text-xs text-stone-400">
                     {product.unit} • ₹{product.price} each
+                    {product.stockQty !== null && product.stockQty !== undefined
+                      ? ` • Max ${product.stockQty}`
+                      : ''}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2 rounded-full border border-white/15 bg-black/40 px-2 py-1">
                   <button
                     type="button"
@@ -130,13 +130,18 @@ export default function CartPage() {
                   </span>
                   <button
                     type="button"
+                    disabled={
+                      product.stockQty !== null &&
+                      product.stockQty !== undefined &&
+                      qty >= product.stockQty
+                    }
                     onClick={() => updateQty(product._id, 1)}
-                    className="rounded-full p-1 text-stone-300 hover:text-white"
+                    className="rounded-full p-1 text-stone-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <span className="w-16 text-right font-semibold text-[#D4AF37]">
+                <span className="min-w-14 text-right font-semibold text-[#D4AF37]">
                   ₹{product.price * qty}
                 </span>
               </div>

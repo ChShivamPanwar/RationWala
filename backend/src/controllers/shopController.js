@@ -82,6 +82,45 @@ export async function toggleShopOpen(req, res) {
 }
 
 /**
+ * PATCH /api/shops/mine
+ * Allows a shopkeeper to update shop details or category (e.g. Toy & Gifting).
+ */
+export async function updateMyShop(req, res) {
+  try {
+    const shop = await Shop.findOne({ ownerId: req.user._id });
+    if (!shop) {
+      return res.status(404).json({ message: 'Shop not found' });
+    }
+
+    const allowedFields = [
+      'name',
+      'category',
+      'area',
+      'pincode',
+      'address',
+      'phone',
+      'deliveryFee',
+      'minOrder',
+    ];
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        shop[field] = req.body[field];
+      }
+    }
+
+    await shop.save();
+    return res.json({ shop });
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const firstMsg = Object.values(error.errors)[0]?.message || 'Validation failed';
+      return res.status(400).json({ message: firstMsg });
+    }
+    console.error('Update shop error:', error);
+    return res.status(500).json({ message: 'Server error updating shop' });
+  }
+}
+
+/**
  * GET /api/shops
  * Public customer browse endpoint with optional pincode, area, and openOnly filters.
  */

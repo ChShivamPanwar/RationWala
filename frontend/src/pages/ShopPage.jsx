@@ -2,6 +2,7 @@ import { ArrowLeft, MapPin, Minus, Phone, Plus, Search, ShoppingBag } from 'luci
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
+import ProductImage from '../components/ProductImage.jsx';
 import { useCart } from '../context/CartContext.jsx';
 
 export default function ShopPage() {
@@ -158,7 +159,10 @@ export default function ShopPage() {
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {visibleProducts.map((product) => {
             const qty = getQtyInCart(product._id);
-            const canOrder = shop.isOpen && product.inStock;
+            const hasStockCap = product.stockQty !== null && product.stockQty !== undefined;
+            const soldOut = !product.inStock || (hasStockCap && product.stockQty <= 0);
+            const canOrder = shop.isOpen && !soldOut;
+            const atLimit = hasStockCap && qty >= product.stockQty;
 
             return (
               <div
@@ -167,27 +171,24 @@ export default function ShopPage() {
               >
                 <div>
                   <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-white/10 bg-[#0D0D10]">
-                    {product.imageUrl ? (
-                      <img
-                        src={product.imageUrl}
-                        alt={product.name}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(circle_at_center,rgba(212,175,55,0.12),transparent_70%)]">
-                        <span className="font-serif text-3xl font-semibold tracking-widest text-[#D4AF37]/70">
-                          {product.name.slice(0, 2).toUpperCase()}
-                        </span>
-                        <span className="mt-1 text-[10px] uppercase tracking-[0.25em] text-stone-500">
-                          {product.category || 'Essential'}
-                        </span>
-                      </div>
-                    )}
+                    <ProductImage
+                      src={product.imageUrl}
+                      alt={product.name}
+                      category={product.category || 'Essential'}
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
 
-                    {!product.inStock && (
-                      <span className="absolute right-3 top-3 rounded-full border border-red-500/40 bg-black/80 px-2.5 py-0.5 text-[11px] font-semibold text-red-400">
+                    {soldOut ? (
+                      <span className="absolute right-3 top-3 rounded-full border border-red-500/40 bg-black/85 px-2.5 py-0.5 text-[11px] font-semibold text-red-400">
                         Out of Stock
                       </span>
+                    ) : (
+                      hasStockCap &&
+                      product.stockQty <= 5 && (
+                        <span className="absolute right-3 top-3 rounded-full border border-amber-500/40 bg-black/85 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                          Only {product.stockQty} left
+                        </span>
+                      )
                     )}
                   </div>
 
@@ -198,7 +199,10 @@ export default function ShopPage() {
                     <h3 className="mt-1 font-serif text-lg font-semibold text-[#F5F2EB]">
                       {product.name}
                     </h3>
-                    <p className="text-xs text-stone-400">{product.unit}</p>
+                    <p className="text-xs text-stone-400">
+                      {product.unit}
+                      {hasStockCap && !soldOut ? ` • ${product.stockQty} in stock` : ''}
+                    </p>
                   </div>
                 </div>
 
@@ -219,8 +223,10 @@ export default function ShopPage() {
                       </span>
                       <button
                         type="button"
+                        disabled={atLimit}
                         onClick={() => updateQty(product._id, 1)}
-                        className="rounded-full p-1 text-[#D4AF37] hover:bg-[#D4AF37]/20"
+                        title={atLimit ? `Only ${product.stockQty} available` : 'Increase quantity'}
+                        className="rounded-full p-1 text-[#D4AF37] hover:bg-[#D4AF37]/20 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -232,7 +238,7 @@ export default function ShopPage() {
                       onClick={() => addToCart(product, shop)}
                       className="rounded-full bg-[#D4AF37] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-stone-500"
                     >
-                      {!shop.isOpen ? 'Closed' : !product.inStock ? 'Sold Out' : '+ Add'}
+                      {!shop.isOpen ? 'Closed' : soldOut ? 'Sold Out' : '+ Add'}
                     </button>
                   )}
                 </div>
