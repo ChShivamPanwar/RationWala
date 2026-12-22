@@ -6,6 +6,8 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
+  const [accountDrawerTab, setAccountDrawerTab] = useState('orders');
 
   useEffect(() => {
     const token = localStorage.getItem(TOKEN_KEY);
@@ -23,6 +25,15 @@ export function AuthProvider({ children }) {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  function openAccountDrawer(tab = 'orders') {
+    setAccountDrawerTab(tab);
+    setAccountDrawerOpen(true);
+  }
+
+  function closeAccountDrawer() {
+    setAccountDrawerOpen(false);
+  }
 
   async function login(phone, password) {
     const res = await api.post('/auth/login', { phone, password });
@@ -49,6 +60,40 @@ export function AuthProvider({ children }) {
     return res.data.user;
   }
 
+  async function updateProfile(payload) {
+    const res = await api.patch('/auth/profile', payload);
+    setUser(res.data.user);
+    return res.data;
+  }
+
+  async function requestPasswordResetOtp(email) {
+    const res = await api.post('/auth/request-password-otp', { email });
+    return res.data;
+  }
+
+  async function resetPasswordWithOtp(email, otp, newPassword) {
+    const res = await api.post('/auth/reset-password', { email, otp, newPassword });
+    return res.data;
+  }
+
+  async function requestMyPasswordOtp() {
+    const res = await api.post('/auth/me/password-otp');
+    return res.data;
+  }
+
+  async function changePassword(otp, newPassword) {
+    const res = await api.patch('/auth/password', { otp, newPassword });
+    return res.data;
+  }
+
+  async function deleteAccount(confirmation) {
+    const res = await api.delete('/auth/me', { data: { confirmation } });
+    localStorage.removeItem(TOKEN_KEY);
+    setUser(null);
+    setAccountDrawerOpen(false);
+    return res.data;
+  }
+
   async function register(payload) {
     const res = await api.post('/auth/register', payload);
     localStorage.setItem(TOKEN_KEY, res.data.token);
@@ -59,11 +104,32 @@ export function AuthProvider({ children }) {
   function logout() {
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
+    setAccountDrawerOpen(false);
   }
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, requestOtp, verifyOtp, updateEmail, register, logout }}
+      value={{
+        user,
+        loading,
+        accountDrawerOpen,
+        accountDrawerTab,
+        setAccountDrawerTab,
+        openAccountDrawer,
+        closeAccountDrawer,
+        login,
+        requestOtp,
+        verifyOtp,
+        updateEmail,
+        updateProfile,
+        requestPasswordResetOtp,
+        resetPasswordWithOtp,
+        requestMyPasswordOtp,
+        changePassword,
+        deleteAccount,
+        register,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

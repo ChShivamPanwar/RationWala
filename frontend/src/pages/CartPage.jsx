@@ -1,5 +1,5 @@
 import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
 import ProductImage from '../components/ProductImage.jsx';
@@ -23,6 +23,17 @@ export default function CartPage() {
   });
   const [error, setError] = useState('');
   const [placing, setPlacing] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    setAddress((prev) => ({
+      street: prev.street || user.address?.street || '',
+      landmark: prev.landmark || user.address?.landmark || '',
+      area: prev.area || user.address?.area || '',
+      pincode: prev.pincode || user.address?.pincode || '',
+      phone: prev.phone || user.phone || '',
+    }));
+  }, [user]);
 
   if (!cart.shop || cart.items.length === 0) {
     return (

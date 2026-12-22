@@ -4,7 +4,7 @@ import { getErrorMessage } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function EmailLinkBanner() {
-  const { user, updateEmail } = useAuth();
+  const { user, updateEmail, openAccountDrawer } = useAuth();
   const [email, setEmail] = useState('');
   const [dismissed, setDismissed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -52,6 +52,13 @@ export default function EmailLinkBanner() {
             className="rounded-full bg-[#D4AF37] px-3.5 py-1.5 text-xs font-bold text-black hover:bg-[#E5C158] disabled:opacity-60"
           >
             {saving ? 'Saving...' : 'Link Email'}
+          </button>
+          <button
+            type="button"
+            onClick={() => openAccountDrawer('profile')}
+            className="rounded-full border border-[#D4AF37]/40 px-3 py-1.5 text-xs font-semibold text-[#D4AF37] hover:bg-[#D4AF37]/15"
+          >
+            Profile
           </button>
           <button
             type="button"

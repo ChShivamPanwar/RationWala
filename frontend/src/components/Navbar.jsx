@@ -1,12 +1,25 @@
-import { Download, LogOut, Menu, ShoppingBag, Store, Truck, User, X } from 'lucide-react';
+import {
+  ChevronRight,
+  Download,
+  LogOut,
+  Menu,
+  Package,
+  Settings,
+  ShoppingBag,
+  Store,
+  Truck,
+  User,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
+import { getUserInitials } from './AccountDrawer.jsx';
 
 export default function Navbar() {
-  const { user, logout } = useAuth();
+  const { user, logout, openAccountDrawer } = useAuth();
   const { itemsCount, openDrawer } = useCart();
   const { connected } = useSocket();
   const navigate = useNavigate();
@@ -140,13 +153,30 @@ export default function Navbar() {
 
           {user ? (
             <div className="flex items-center gap-2 border-l border-white/10 pl-3">
-              <span className="flex items-center gap-1.5 text-xs text-stone-400">
-                <User className="h-3.5 w-3.5 text-[#D4AF37]" />
-                {user.name}
-              </span>
+              <button
+                type="button"
+                onClick={() => openAccountDrawer('orders')}
+                aria-label="Open profile panel"
+                title="Open profile, past orders & settings"
+                className="group flex items-center gap-2 rounded-full border border-[#D4AF37]/35 bg-[#141418] py-1 pl-1 pr-3 text-xs text-[#F5F2EB] transition hover:border-[#D4AF37] hover:bg-[#D4AF37]/10"
+              >
+                <span className="relative flex h-7 w-7 items-center justify-center rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 font-serif text-[11px] font-bold text-[#D4AF37] transition group-hover:bg-[#D4AF37] group-hover:text-black">
+                  {getUserInitials(user.name)}
+                  {!user.email && (
+                    <span
+                      title="Link your email in Profile"
+                      className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#0A0A0B] bg-amber-400"
+                    />
+                  )}
+                </span>
+                <span className="max-w-[110px] truncate font-medium">{user.name}</span>
+                <ChevronRight className="h-3.5 w-3.5 text-stone-400 transition group-hover:translate-x-0.5 group-hover:text-[#D4AF37]" />
+              </button>
               <button
                 type="button"
                 onClick={handleLogout}
+                aria-label="Sign Out"
+                title="Sign Out"
                 className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-stone-300 transition hover:border-white/30 hover:text-white"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -183,6 +213,25 @@ export default function Navbar() {
               <span>{itemsCount}</span>
             </button>
           )}
+          {user && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                openAccountDrawer('orders');
+              }}
+              aria-label="Open profile panel"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 font-serif text-xs font-bold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black"
+            >
+              {getUserInitials(user.name)}
+              {!user.email && (
+                <span
+                  title="Link your email in Profile"
+                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#0A0A0B] bg-amber-400"
+                />
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
@@ -199,14 +248,61 @@ export default function Navbar() {
         <div className="border-t border-white/10 bg-[#111114] px-4 py-4 md:hidden">
           <div className="flex flex-col gap-2 text-sm">
             {user && (
-              <div className="mb-1 flex items-center justify-between rounded-xl border border-white/10 bg-[#18181D] px-3 py-2 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  openAccountDrawer('orders');
+                }}
+                className="mb-1 flex items-center justify-between rounded-xl border border-[#D4AF37]/25 bg-[#18181D] px-3 py-2.5 text-left text-xs"
+              >
                 <span className="flex items-center gap-2 text-stone-200">
                   <User className="h-3.5 w-3.5 text-[#D4AF37]" />
-                  {user.name} ({user.role})
+                  <span>
+                    {user.name} ({user.role})
+                  </span>
                 </span>
                 <span className={connected ? 'text-emerald-400' : 'text-stone-400'}>
                   {connected ? '● Live' : '● Sync'}
                 </span>
+              </button>
+            )}
+
+            {user && (
+              <div className="grid grid-cols-3 gap-1.5 pb-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    openAccountDrawer('orders');
+                  }}
+                  className="flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2 py-2 text-xs text-stone-200"
+                >
+                  <Package className="h-3.5 w-3.5 text-[#D4AF37]" />
+                  Orders
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    openAccountDrawer('profile');
+                  }}
+                  className="flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2 py-2 text-xs text-stone-200"
+                >
+                  <User className="h-3.5 w-3.5 text-[#D4AF37]" />
+                  Profile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    openAccountDrawer('settings');
+                  }}
+                  className="flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2 py-2 text-xs text-stone-200"
+                >
+                  <Settings className="h-3.5 w-3.5 text-[#D4AF37]" />
+                  Settings
+                </button>
               </div>
             )}
 

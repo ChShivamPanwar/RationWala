@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import AccountDrawer from './components/AccountDrawer.jsx';
 import CartDrawer from './components/CartDrawer.jsx';
 import EmailLinkBanner from './components/EmailLinkBanner.jsx';
 import Navbar from './components/Navbar.jsx';
@@ -30,6 +31,7 @@ export default function App() {
 
               <Navbar />
               <CartDrawer />
+              <AccountDrawer />
 
               <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
                 <EmailLinkBanner />

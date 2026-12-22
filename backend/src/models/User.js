@@ -47,12 +47,21 @@ const userSchema = new mongoose.Schema(
       area: { type: String, trim: true, default: '' },
       pincode: { type: String, trim: true, default: '' },
     },
-    // Temporary hashed OTP for phone OTP login (expires in 5 mins)
+    // Temporary hashed OTP for email OTP login (expires in 5 mins)
     loginOtpHash: {
       type: String,
       default: null,
     },
     loginOtpExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    // Temporary hashed OTP for password reset (expires in 5 mins)
+    passwordResetOtpHash: {
+      type: String,
+      default: null,
+    },
+    passwordResetOtpExpiresAt: {
       type: Date,
       default: null,
     },
@@ -65,6 +74,8 @@ const userSchema = new mongoose.Schema(
         delete ret.passwordHash;
         delete ret.loginOtpHash;
         delete ret.loginOtpExpiresAt;
+        delete ret.passwordResetOtpHash;
+        delete ret.passwordResetOtpExpiresAt;
         delete ret.__v;
         return ret;
       },
