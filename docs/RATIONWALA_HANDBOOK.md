@@ -385,3 +385,6 @@ flowchart LR
   - Every shopkeeper chooses whether to offer home delivery (`Delivering: ON` / `Not Delivering (OFF)`) and sets their exact max delivery range (`1–20 km`, quick presets `2 / 5 / 10 / 15 / 20 km`).
   - `GET /api/shops` annotates each nearby shop with `withinDeliveryRange` (and supports `?deliverableOnly=true`).
   - `ShopPage.jsx` disables adding items with clear `No Delivery` / `Out of Range` badges, and `POST /api/orders` strictly enforces both rules on the server so out-of-range orders can never bypass the UI.
+- **Delete Past Orders Safely (`DELETE /api/orders/:orderId`, `Order.hiddenBy`)**:
+  - Customers, Shopkeepers, and Delivery Riders can delete any **past** (`delivered` or `cancelled`) order from their own history (active in-progress orders are protected and return `400`).
+  - Deleting an order adds the user to `order.hiddenBy` so it immediately disappears from their Orders page, Dashboard, and Profile Side Panel without erasing the other party's receipt/COD ledger. Once every participant on the order deletes it, the document is permanently purged from MongoDB.

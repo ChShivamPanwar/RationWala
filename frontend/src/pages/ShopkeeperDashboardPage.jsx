@@ -34,6 +34,23 @@ const CATEGORIES = [
   'Other',
 ];
 
+const PRODUCT_CATEGORIES = [
+  { value: 'Groceries', label: 'Groceries (Atta, Rice, Dal, Oil)' },
+  { value: 'Dairy', label: 'Dairy (Milk, Curd, Paneer, Butter)' },
+  { value: 'Vegetables & Fruits', label: 'Vegetables & Fruits' },
+  { value: 'Snacks', label: 'Snacks (Chips, Biscuits, Namkeen)' },
+  { value: 'Beverages', label: 'Beverages (Tea, Coffee, Cold Drinks)' },
+  { value: 'Bakery', label: 'Bakery (Bread, Cakes, Rusks)' },
+  { value: 'Personal Care', label: 'Personal Care (Soap, Shampoo)' },
+  { value: 'Household', label: 'Household (Detergent, Cleaning)' },
+  { value: 'Medical', label: 'Medical (Medicines, First Aid)' },
+  { value: 'Toy & Gifting', label: 'Toy & Gifting (Toys, Teddy, Gifts)' },
+  { value: 'Stationery', label: 'Stationery (Notebooks, Pens)' },
+  { value: 'General', label: 'General' },
+];
+const PRESET_CATEGORY_VALUES = new Set(PRODUCT_CATEGORIES.map((c) => c.value));
+const CUSTOM_CATEGORY_VALUE = '__other__';
+
 const STATUS_BADGE = {
   placed: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
   accepted: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
@@ -86,7 +103,8 @@ export default function ShopkeeperDashboardPage() {
     name: '',
     price: '',
     unit: '',
-    category: 'General',
+    category: 'Groceries',
+    customCategory: '',
     stockQty: '',
     imageUrl: '',
   });
@@ -99,7 +117,8 @@ export default function ShopkeeperDashboardPage() {
     name: '',
     price: '',
     unit: '',
-    category: '',
+    category: 'Groceries',
+    customCategory: '',
     stockQty: '',
     imageUrl: '',
   });
@@ -391,10 +410,20 @@ export default function ShopkeeperDashboardPage() {
   async function handleAddProduct(e) {
     e.preventDefault();
     setError('');
+    const resolvedCategory =
+      productForm.category === CUSTOM_CATEGORY_VALUE
+        ? productForm.customCategory.trim()
+        : productForm.category;
+    if (!resolvedCategory) {
+      setError('Please enter your custom product category');
+      return;
+    }
     try {
       const res = await api.post('/products', {
-        ...productForm,
+        name: productForm.name,
         price: Number(productForm.price),
+        unit: productForm.unit,
+        category: resolvedCategory,
         stockQty: productForm.stockQty === '' ? null : Number(productForm.stockQty),
         imageUrl: normalizeImageUrl(productForm.imageUrl),
       });
@@ -403,7 +432,8 @@ export default function ShopkeeperDashboardPage() {
         name: '',
         price: '',
         unit: '',
-        category: 'General',
+        category: 'Groceries',
+        customCategory: '',
         stockQty: '',
         imageUrl: '',
       });
@@ -425,12 +455,15 @@ export default function ShopkeeperDashboardPage() {
   }
 
   function startEditProduct(product) {
+    const existingCat = (product.category || 'General').trim();
+    const isPreset = PRESET_CATEGORY_VALUES.has(existingCat);
     setEditingProductId(product._id);
     setEditForm({
       name: product.name,
       price: String(product.price),
       unit: product.unit,
-      category: product.category || 'General',
+      category: isPreset ? existingCat : CUSTOM_CATEGORY_VALUE,
+      customCategory: isPreset ? '' : existingCat,
       stockQty:
         product.stockQty !== null && product.stockQty !== undefined
           ? String(product.stockQty)
@@ -441,10 +474,20 @@ export default function ShopkeeperDashboardPage() {
 
   async function handleSaveEdit(productId) {
     setError('');
+    const resolvedCategory =
+      editForm.category === CUSTOM_CATEGORY_VALUE
+        ? editForm.customCategory.trim()
+        : editForm.category;
+    if (!resolvedCategory) {
+      setError('Please enter your custom product category');
+      return;
+    }
     try {
       const res = await api.patch(`/products/${productId}`, {
-        ...editForm,
+        name: editForm.name,
         price: Number(editForm.price),
+        unit: editForm.unit,
+        category: resolvedCategory,
         stockQty: editForm.stockQty === '' ? null : Number(editForm.stockQty),
         imageUrl: normalizeImageUrl(editForm.imageUrl),
       });
@@ -488,6 +531,18 @@ export default function ShopkeeperDashboardPage() {
       await loadDashboard();
     } catch (err) {
       setError(getErrorMessage(err, 'Could not update order status'));
+    }
+  }
+
+  async function handleDeletePastOrder(orderId) {
+    if (!window.confirm('Delete this past order from your shop history?')) return;
+    setError('');
+    try {
+      await api.delete(`/orders/${orderId}`);
+      setOrders((prev) => prev.filter((o) => o._id !== orderId));
+      flashNotice('Past order deleted from your history');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not delete past order'));
     }
   }
 
@@ -1174,6 +1229,17 @@ export default function ShopkeeperDashboardPage() {
                       {order.cashCollected ? ' • COD Cash Collected' : ''}
                     </span>
                   )}
+
+                  {['delivered', 'cancelled'].includes(order.status) && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePastOrder(order._id)}
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-red-500/35 bg-red-500/10 px-3.5 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-red-500 hover:text-white"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete Past Order
+                    </button>
+                  )}
                 </div>
               </div>
             ))
@@ -1244,46 +1310,99 @@ export default function ShopkeeperDashboardPage() {
             onSubmit={handleAddProduct}
             className="grid gap-3 rounded-2xl border border-white/10 bg-[#141417] p-4 sm:grid-cols-12 sm:p-5"
           >
-            <input
-              type="text"
-              required
-              placeholder="Item name (e.g. Gift Teddy)"
-              value={productForm.name}
-              onChange={(e) => setProductForm((f) => ({ ...f, name: e.target.value }))}
-              className={`${INPUT_CLASS} sm:col-span-4`}
-            />
-            <input
-              type="number"
-              required
-              min={0}
-              placeholder="Price (₹)"
-              value={productForm.price}
-              onChange={(e) => setProductForm((f) => ({ ...f, price: e.target.value }))}
-              className={`${INPUT_CLASS} sm:col-span-2`}
-            />
-            <input
-              type="text"
-              required
-              placeholder="Unit (1 pc, 5 kg)"
-              value={productForm.unit}
-              onChange={(e) => setProductForm((f) => ({ ...f, unit: e.target.value }))}
-              className={`${INPUT_CLASS} sm:col-span-2`}
-            />
-            <input
-              type="number"
-              min={0}
-              placeholder="Stock Qty (blank=∞)"
-              value={productForm.stockQty}
-              onChange={(e) => setProductForm((f) => ({ ...f, stockQty: e.target.value }))}
-              className={`${INPUT_CLASS} sm:col-span-2`}
-            />
-            <input
-              type="text"
-              placeholder="Category"
-              value={productForm.category}
-              onChange={(e) => setProductForm((f) => ({ ...f, category: e.target.value }))}
-              className={`${INPUT_CLASS} sm:col-span-2`}
-            />
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] font-medium text-stone-400">
+                Item Name *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Amul Gold Milk, Gift Teddy"
+                value={productForm.name}
+                onChange={(e) => setProductForm((f) => ({ ...f, name: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] font-medium text-stone-400">
+                Price (₹) *
+              </label>
+              <input
+                type="number"
+                required
+                min={0}
+                placeholder="e.g. 60"
+                value={productForm.price}
+                onChange={(e) => setProductForm((f) => ({ ...f, price: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] font-medium text-stone-400">Unit *</label>
+              <input
+                type="text"
+                required
+                placeholder="1 pc, 500 ml, 5 kg"
+                value={productForm.unit}
+                onChange={(e) => setProductForm((f) => ({ ...f, unit: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] font-medium text-stone-400">
+                Stock (blank = ∞)
+              </label>
+              <input
+                type="number"
+                min={0}
+                placeholder="e.g. 10"
+                value={productForm.stockQty}
+                onChange={(e) => setProductForm((f) => ({ ...f, stockQty: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] font-medium text-stone-400">
+                Category *
+              </label>
+              <select
+                value={productForm.category}
+                onChange={(e) =>
+                  setProductForm((f) => ({
+                    ...f,
+                    category: e.target.value,
+                    customCategory:
+                      e.target.value === CUSTOM_CATEGORY_VALUE ? f.customCategory : '',
+                  }))
+                }
+                className={INPUT_CLASS}
+              >
+                {PRODUCT_CATEGORIES.map((cat) => (
+                  <option key={cat.value} value={cat.value}>
+                    {cat.label}
+                  </option>
+                ))}
+                <option value={CUSTOM_CATEGORY_VALUE}>Other (Write custom category...)</option>
+              </select>
+            </div>
+
+            {productForm.category === CUSTOM_CATEGORY_VALUE && (
+              <div className="sm:col-span-12">
+                <label className="mb-1 block text-[11px] font-medium text-[#D4AF37]">
+                  Custom Product Category *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Write your category (e.g. Pooja Samagri, Pet Food, Cold Pressed Oils)"
+                  value={productForm.customCategory}
+                  onChange={(e) =>
+                    setProductForm((f) => ({ ...f, customCategory: e.target.value }))
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-3 sm:col-span-10">
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3.5 py-2 text-xs font-medium text-stone-200 transition hover:border-[#D4AF37]/50">
@@ -1373,13 +1492,39 @@ export default function ShopkeeperDashboardPage() {
                         onChange={(e) => setEditForm((f) => ({ ...f, stockQty: e.target.value }))}
                         className={`${INPUT_CLASS} sm:col-span-2`}
                       />
-                      <input
-                        type="text"
-                        placeholder="Category"
+                      <select
                         value={editForm.category}
-                        onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}
+                        onChange={(e) =>
+                          setEditForm((f) => ({
+                            ...f,
+                            category: e.target.value,
+                            customCategory:
+                              e.target.value === CUSTOM_CATEGORY_VALUE ? f.customCategory : '',
+                          }))
+                        }
                         className={`${INPUT_CLASS} sm:col-span-2`}
-                      />
+                      >
+                        {PRODUCT_CATEGORIES.map((cat) => (
+                          <option key={cat.value} value={cat.value}>
+                            {cat.label}
+                          </option>
+                        ))}
+                        <option value={CUSTOM_CATEGORY_VALUE}>
+                          Other (Write custom category...)
+                        </option>
+                      </select>
+                      {editForm.category === CUSTOM_CATEGORY_VALUE && (
+                        <input
+                          type="text"
+                          required
+                          placeholder="Write custom category (e.g. Pooja Samagri)"
+                          value={editForm.customCategory}
+                          onChange={(e) =>
+                            setEditForm((f) => ({ ...f, customCategory: e.target.value }))
+                          }
+                          className={`${INPUT_CLASS} sm:col-span-12`}
+                        />
+                      )}
                       <div className="flex flex-wrap items-center gap-2 sm:col-span-9">
                         <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3 py-1.5 text-xs text-stone-200">
                           <ImagePlus className="h-3.5 w-3.5 text-[#D4AF37]" />

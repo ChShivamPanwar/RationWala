@@ -104,6 +104,11 @@ const orderSchema = new mongoose.Schema(
       lng: { type: Number, default: null },
       updatedAt: { type: Date, default: null },
     },
+    // Tracks which users (customer, shopkeeper, rider) deleted this past order from their own history
+    hiddenBy: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+      default: [],
+    },
   },
   { timestamps: true }
 );

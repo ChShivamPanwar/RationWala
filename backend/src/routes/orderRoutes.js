@@ -2,6 +2,7 @@ import express from 'express';
 import {
   assignDeliveryMan,
   createOrder,
+  deletePastOrder,
   getDeliveryOrders,
   getMyOrders,
   getShopOrders,
@@ -25,5 +26,8 @@ router.patch('/:orderId/assign', validateObjectId('orderId'), protect, authorize
 // Delivery man routes
 router.get('/delivery', protect, authorize('delivery'), getDeliveryOrders);
 router.patch('/:orderId/deliver', validateObjectId('orderId'), protect, authorize('delivery'), markOrderDelivered);
+
+// Past order history cleanup (any role involved in a delivered/cancelled order)
+router.delete('/:orderId', validateObjectId('orderId'), protect, deletePastOrder);
 
 export default router;

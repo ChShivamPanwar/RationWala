@@ -201,7 +201,10 @@ export async function createOrder(req, res) {
  */
 export async function getMyOrders(req, res) {
   try {
-    const orders = await Order.find({ customerId: req.user._id })
+    const orders = await Order.find({
+      customerId: req.user._id,
+      hiddenBy: { $ne: req.user._id },
+    })
       .populate('shopId', 'name phone area address location')
       .populate('deliveryManId', 'name phone location locationUpdatedAt')
       .sort({ createdAt: -1 });
@@ -223,7 +226,10 @@ export async function getShopOrders(req, res) {
       return res.status(404).json({ message: 'Create your shop profile first' });
     }
 
-    const orders = await Order.find({ shopId: shop._id })
+    const orders = await Order.find({
+      shopId: shop._id,
+      hiddenBy: { $ne: req.user._id },
+    })
       .populate('shopId', 'name phone area address location')
       .populate('customerId', 'name phone')
       .populate('deliveryManId', 'name phone location locationUpdatedAt')
@@ -316,7 +322,10 @@ export async function assignDeliveryMan(req, res) {
  */
 export async function getDeliveryOrders(req, res) {
   try {
-    const orders = await Order.find({ deliveryManId: req.user._id })
+    const orders = await Order.find({
+      deliveryManId: req.user._id,
+      hiddenBy: { $ne: req.user._id },
+    })
       .populate('shopId', 'name address phone location')
       .populate('customerId', 'name phone')
       .sort({ createdAt: -1 });
@@ -356,5 +365,61 @@ export async function markOrderDelivered(req, res) {
   } catch (error) {
     console.error('Deliver order error:', error);
     return res.status(500).json({ message: 'Server error completing delivery' });
+  }
+}
+
+/**
+ * DELETE /api/orders/:orderId
+ * Allows a customer, shopkeeper, or delivery rider to delete a PAST (delivered/cancelled)
+ * order from their own history without erasing the other party's receipt.
+ * Once all involved parties delete it, the document is physically purged from MongoDB.
+ */
+export async function deletePastOrder(req, res) {
+  try {
+    const order = await Order.findById(req.params.orderId);
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+
+    if (!['delivered', 'cancelled'].includes(order.status)) {
+      return res.status(400).json({
+        message: 'Only delivered or cancelled past orders can be deleted',
+      });
+    }
+
+    const shop = await Shop.findById(order.shopId).select('ownerId');
+    const userIdStr = req.user._id.toString();
+
+    const isCustomer = order.customerId?.toString() === userIdStr;
+    const isShopOwner = shop?.ownerId?.toString() === userIdStr;
+    const isAssignedRider = order.deliveryManId?.toString() === userIdStr;
+
+    if (!isCustomer && !isShopOwner && !isAssignedRider) {
+      return res.status(403).json({
+        message: 'You are not authorized to delete this order',
+      });
+    }
+
+    const hiddenSet = new Set((order.hiddenBy || []).map((id) => id.toString()));
+    hiddenSet.add(userIdStr);
+
+    // Determine all existing participants; physically purge once every participant has deleted it
+    const participantIds = [
+      order.customerId?.toString(),
+      shop?.ownerId?.toString(),
+      order.deliveryManId?.toString(),
+    ].filter(Boolean);
+
+    const allHidden = participantIds.every((pid) => hiddenSet.has(pid));
+    if (allHidden) {
+      await Order.deleteOne({ _id: order._id });
+      return res.json({ message: 'Past order permanently deleted', purged: true });
+    }
+
+    await Order.updateOne({ _id: order._id }, { $addToSet: { hiddenBy: req.user._id } });
+    return res.json({ message: 'Past order removed from your history', purged: false });
+  } catch (error) {
+    console.error('Delete past order error:', error);
+    return res.status(500).json({ message: 'Server error deleting past order' });
   }
 }

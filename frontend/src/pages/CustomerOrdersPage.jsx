@@ -1,4 +1,4 @@
-import { Phone, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Phone, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
@@ -22,8 +22,23 @@ export default function CustomerOrdersPage() {
   const { coords } = useLocation();
   const [orders, setOrders] = useState([]);
   const [liveMeta, setLiveMeta] = useState({});
+  const [deletingId, setDeletingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  async function handleDeletePastOrder(orderId) {
+    if (!window.confirm('Delete this past order from your order history?')) return;
+    setDeletingId(orderId);
+    setError('');
+    try {
+      await api.delete(`/orders/${orderId}`);
+      setOrders((prev) => prev.filter((o) => o._id !== orderId));
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not delete past order'));
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   async function loadOrders() {
     setLoading(true);
@@ -152,6 +167,17 @@ export default function CustomerOrdersPage() {
                     >
                       {LABELS[order.status] || order.status}
                     </span>
+                    {['delivered', 'cancelled'].includes(order.status) && (
+                      <button
+                        type="button"
+                        disabled={deletingId === order._id}
+                        onClick={() => handleDeletePastOrder(order._id)}
+                        className="inline-flex items-center gap-1 rounded-full border border-red-500/35 bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-300 transition hover:bg-red-500 hover:text-white disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {deletingId === order._id ? 'Deleting...' : 'Delete'}
+                      </button>
+                    )}
                   </div>
                 </div>
 

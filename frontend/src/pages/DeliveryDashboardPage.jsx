@@ -7,6 +7,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Store,
+  Trash2,
   Truck,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -102,6 +103,19 @@ export default function DeliveryDashboardPage() {
       await loadDeliveries();
     } catch (err) {
       setError(getErrorMessage(err, 'Could not confirm delivery'));
+    }
+  }
+
+  async function handleDeletePastDelivery(orderId) {
+    if (!window.confirm('Delete this completed delivery from your history?')) return;
+    setError('');
+    try {
+      await api.delete(`/orders/${orderId}`);
+      setOrders((prev) => prev.filter((o) => o._id !== orderId));
+      setNotice('Completed delivery removed from your history');
+      setTimeout(() => setNotice(''), 3000);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not delete past delivery'));
     }
   }
 
@@ -322,14 +336,25 @@ export default function DeliveryDashboardPage() {
                         {new Date(order.updatedAt).toLocaleString()}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Delivered
-                      </span>
-                      <p className="text-xs font-bold text-[#D4AF37]">
-                        ₹{order.totalAmount} {order.cashCollected ? '(Cash Collected)' : ''}
-                      </p>
+                    <div className="flex items-center gap-3 text-right">
+                      <div>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Delivered
+                        </span>
+                        <p className="text-xs font-bold text-[#D4AF37]">
+                          ₹{order.totalAmount} {order.cashCollected ? '(Cash Collected)' : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePastDelivery(order._id)}
+                        title="Delete past delivery"
+                        className="inline-flex items-center gap-1 rounded-full border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-red-500 hover:text-white"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </button>
                     </div>
                   </div>
                 ))}

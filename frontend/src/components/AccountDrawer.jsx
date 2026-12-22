@@ -83,6 +83,7 @@ export default function AccountDrawer() {
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState('');
+  const [deletingOrderId, setDeletingOrderId] = useState(null);
   const [orderFilter, setOrderFilter] = useState('all');
 
   // Profile form state
@@ -170,6 +171,20 @@ export default function AccountDrawer() {
       }
     } finally {
       setOrdersLoading(false);
+    }
+  }
+
+  async function handleDeletePastOrder(orderId) {
+    if (!window.confirm('Delete this past order from your history?')) return;
+    setDeletingOrderId(orderId);
+    setOrdersError('');
+    try {
+      await api.delete(`/orders/${orderId}`);
+      setOrders((prev) => prev.filter((o) => o._id !== orderId));
+    } catch (err) {
+      setOrdersError(getErrorMessage(err, 'Could not delete past order'));
+    } finally {
+      setDeletingOrderId(null);
     }
   }
 
@@ -550,7 +565,21 @@ export default function AccountDrawer() {
                         ) : (
                           <span className="text-stone-400">{order.paymentMethod || 'COD'}</span>
                         )}
-                        <span className="font-semibold text-[#D4AF37]">₹{order.totalAmount}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-[#D4AF37]">₹{order.totalAmount}</span>
+                          {['delivered', 'cancelled'].includes(order.status) && (
+                            <button
+                              type="button"
+                              disabled={deletingOrderId === order._id}
+                              onClick={() => handleDeletePastOrder(order._id)}
+                              title="Delete past order"
+                              className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300 transition hover:bg-red-500 hover:text-white disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              {deletingOrderId === order._id ? '...' : 'Delete'}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
