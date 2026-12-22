@@ -17,15 +17,25 @@ import api, { getErrorMessage } from '../api/client.js';
 import { useLocation } from '../context/LocationContext.jsx';
 
 const SHOP_CATEGORIES = [
-  'All',
-  'Kirana',
-  'Dairy',
-  'Bakery',
-  'Medical',
-  'Vegetables',
-  'Toy & Gifting',
-  'Other',
+  { id: 'All', label: 'All Shops', icon: '🏪' },
+  { id: 'Kirana', label: 'Kirana', icon: '🌾' },
+  { id: 'Dairy', label: 'Dairy', icon: '🥛' },
+  { id: 'Bakery', label: 'Bakery', icon: '🥐' },
+  { id: 'Medical', label: 'Medical', icon: '💊' },
+  { id: 'Vegetables', label: 'Vegetables', icon: '🥬' },
+  { id: 'Toy & Gifting', label: 'Toy & Gifting', icon: '🎁' },
+  { id: 'Other', label: 'Other', icon: '🛍️' },
 ];
+
+const SHOP_CARD_GRADIENT = {
+  Kirana: 'from-[#1B5E3A] to-[#2E7D32]',
+  Dairy: 'from-[#0F766E] to-[#14B8A6]',
+  Bakery: 'from-[#9A3412] to-[#F58220]',
+  Medical: 'from-[#0369A1] to-[#0284C7]',
+  Vegetables: 'from-[#15803D] to-[#22C55E]',
+  'Toy & Gifting': 'from-[#EA580C] to-[#F59E0B]',
+  Other: 'from-[#334155] to-[#475569]',
+};
 
 const RADIUS_OPTIONS = [10, 15, 20];
 
@@ -108,10 +118,10 @@ export default function HomePage() {
       <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#16161B] via-[#101014] to-[#0A0A0B] p-6 sm:p-10">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#D4AF37]/10 blur-3xl"
+          className="rw-hero-orb pointer-events-none absolute -right-24 -top-24 z-0 h-72 w-72 rounded-full bg-[#D4AF37]/10 blur-3xl"
         />
 
-        <div className="grid items-center gap-8 lg:grid-cols-12">
+        <div className="relative z-10 grid items-center gap-8 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
               <Sparkles className="h-3 w-3" />
@@ -269,7 +279,7 @@ export default function HomePage() {
               />
               <div>
                 <p className="font-serif text-base font-bold leading-none">
-                  <span className="text-[#F5F2EB]">Ration</span>
+                  <span className="rw-wordmark-ration text-[#F5F2EB]">Ration</span>
                   <span className="text-[#F58220]">Wala</span>
                 </p>
                 <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
@@ -334,20 +344,21 @@ export default function HomePage() {
           <span className="text-xs text-stone-400">{visibleShops.length} storefront(s)</span>
         </div>
 
-        {/* Category Strip */}
-        <div className="flex flex-wrap gap-2">
+        {/* Blinkit-Style Visual Category Tiles */}
+        <div className="flex gap-2.5 overflow-x-auto pb-1">
           {SHOP_CATEGORIES.map((cat) => (
             <button
-              key={cat}
+              key={cat.id}
               type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
-                selectedCategory === cat
-                  ? 'bg-[#D4AF37] font-semibold text-black'
-                  : 'border border-white/10 bg-[#141417] text-stone-300 hover:border-[#D4AF37]/40 hover:text-white'
+              onClick={() => setSelectedCategory(cat.id)}
+              className={`flex min-w-[84px] shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-3 py-2.5 text-center text-xs font-semibold transition ${
+                selectedCategory === cat.id
+                  ? 'border-[#D4AF37] bg-[#D4AF37] text-black shadow-sm'
+                  : 'border-white/10 bg-[#141417] text-stone-300 hover:border-[#D4AF37]/50'
               }`}
             >
-              {cat}
+              <span className="text-xl leading-none">{cat.icon}</span>
+              <span className="whitespace-nowrap text-[11px]">{cat.label}</span>
             </button>
           ))}
         </div>
@@ -392,84 +403,97 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleShops.map((shop) => (
-              <Link
-                key={shop._id}
-                to={`/shops/${shop._id}`}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#141417] p-5 transition duration-300 hover:-translate-y-1 hover:border-[#D4AF37]/50 hover:shadow-[0_12px_40px_-15px_rgba(212,175,55,0.25)]"
-              >
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wider text-stone-300">
-                      {shop.category}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {shop.distanceKm !== undefined && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#D4AF37]">
-                          <Navigation className="h-2.5 w-2.5" />
-                          {shop.distanceKm} km
+            {visibleShops.map((shop) => {
+              const bannerGrad = SHOP_CARD_GRADIENT[shop.category] || SHOP_CARD_GRADIENT.Other;
+              return (
+                <Link
+                  key={shop._id}
+                  to={`/shops/${shop._id}`}
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#141417] transition duration-300 hover:-translate-y-1 hover:border-[#D4AF37]/50 hover:shadow-[0_12px_40px_-15px_rgba(27,94,58,0.22)]"
+                >
+                  <div>
+                    {/* Zomato-style Storefront Banner Strip */}
+                    <div
+                      className={`rw-shop-banner relative flex h-24 flex-col justify-between bg-gradient-to-br ${bannerGrad} px-4 py-3`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm">
+                          {shop.category}
                         </span>
+                        {shop.etaMinutes ? (
+                          <span className="rw-eta-chip rounded-full px-2.5 py-0.5 text-[11px] font-extrabold shadow-sm">
+                            ~{shop.etaMinutes} mins
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur-sm">
+                            Local Store
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 backdrop-blur-sm">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              shop.isOpen ? 'bg-emerald-300' : 'bg-red-300'
+                            }`}
+                          />
+                          {shop.isOpen ? 'Open Now' : 'Closed'}
+                        </span>
+                        {shop.distanceKm !== undefined && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 backdrop-blur-sm">
+                            <Navigation className="h-2.5 w-2.5" />
+                            {shop.distanceKm} km
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-5 pb-4">
+                      <h3 className="font-serif text-xl font-semibold text-[#F5F2EB] transition group-hover:text-[#D4AF37]">
+                        {shop.name}
+                      </h3>
+                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-400">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]/80" />
+                        {shop.area}, {shop.pincode}
+                      </p>
+                      {shop.deliveryEnabled === false ? (
+                        <p className="mt-2 inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-[11px] font-medium text-red-300">
+                          Home delivery paused
+                        </p>
+                      ) : shop.withinDeliveryRange === false ? (
+                        <p className="mt-2 inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+                          Outside shop&apos;s {shop.deliveryRadiusKm ?? 10} km delivery range
+                        </p>
+                      ) : (
+                        <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-emerald-300/90">
+                          <Clock className="h-3 w-3 shrink-0" />
+                          Delivers up to {shop.deliveryRadiusKm ?? 10} km
+                        </p>
                       )}
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                          shop.isOpen
-                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                            : 'border-red-500/30 bg-red-500/10 text-red-400'
-                        }`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            shop.isOpen ? 'bg-emerald-400' : 'bg-red-400'
-                          }`}
-                        />
-                        {shop.isOpen ? 'Open' : 'Closed'}
-                      </span>
                     </div>
                   </div>
 
-                  <h3 className="mt-4 font-serif text-xl font-semibold text-[#F5F2EB] transition group-hover:text-[#D4AF37]">
-                    {shop.name}
-                  </h3>
-                  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-400">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]/80" />
-                    {shop.area}, {shop.pincode}
-                  </p>
-                  {shop.deliveryEnabled === false ? (
-                    <p className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-[11px] font-medium text-red-300">
-                      Home delivery paused
-                    </p>
-                  ) : shop.withinDeliveryRange === false ? (
-                    <p className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
-                      Outside shop&apos;s {shop.deliveryRadiusKm ?? 10} km delivery range
-                    </p>
-                  ) : (
-                    <p className="mt-1 flex items-center gap-1.5 text-[11px] text-emerald-300/90">
-                      <Clock className="h-3 w-3 shrink-0" />
-                      Delivers up to {shop.deliveryRadiusKm ?? 10} km
-                      {shop.etaMinutes ? ` • ~${shop.etaMinutes} mins` : ''}
-                    </p>
-                  )}
-                </div>
-
-                <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-stone-400">
-                  <div>
-                    <span>
-                      Delivery:{' '}
-                      <strong className="text-stone-200">
-                        {shop.deliveryFee > 0 ? `₹${shop.deliveryFee}` : 'Free'}
-                      </strong>
-                    </span>
-                    <span className="mx-2 text-stone-600">•</span>
-                    <span>
-                      Min <strong className="text-stone-200">₹{shop.minOrder || 0}</strong>
+                  <div className="flex items-center justify-between border-t border-white/10 px-5 py-3.5 text-xs text-stone-400">
+                    <div>
+                      <span>
+                        Delivery:{' '}
+                        <strong className="text-stone-200">
+                          {shop.deliveryFee > 0 ? `₹${shop.deliveryFee}` : 'Free'}
+                        </strong>
+                      </span>
+                      <span className="mx-2 text-stone-600">•</span>
+                      <span>
+                        Min <strong className="text-stone-200">₹{shop.minOrder || 0}</strong>
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#D4AF37] transition group-hover:translate-x-0.5">
+                      Browse <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#D4AF37] transition group-hover:translate-x-0.5">
-                    Browse <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
         )}
       </section>

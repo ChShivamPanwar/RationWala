@@ -388,3 +388,6 @@ flowchart LR
 - **Delete Past Orders Safely (`DELETE /api/orders/:orderId`, `Order.hiddenBy`)**:
   - Customers, Shopkeepers, and Delivery Riders can delete any **past** (`delivered` or `cancelled`) order from their own history (active in-progress orders are protected and return `400`).
   - Deleting an order adds the user to `order.hiddenBy` so it immediately disappears from their Orders page, Dashboard, and Profile Side Panel without erasing the other party's receipt/COD ledger. Once every participant on the order deletes it, the document is permanently purged from MongoDB.
+- **Dual-Theme Switcher (`ThemeContext.jsx`, `frontend/src/index.css`)**:
+  - 1-click toggle in the Navbar (desktop & mobile) and Profile Side Panel → **Settings** switches instantly between **Fresh Express Light** (Blinkit/Zomato style with RationWala's Harvest Forest Green `#1B5E3A`, Saffron Orange `#F58220`, visual category tiles, and Zomato-style storefront banners) and **Editorial Gold Dark** (`#0A0A0B` + `#D4AF37`).
+  - Preference persists in `localStorage` (`rw_theme`) and applies via a tiny inline `<head>` script in `index.html` to prevent page-load flicker.

@@ -4,10 +4,12 @@ import {
   LogOut,
   MapPin,
   Menu,
+  Moon,
   Package,
   Settings,
   ShoppingBag,
   Store,
+  Sun,
   Truck,
   User,
   X,
@@ -18,6 +20,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useLocation } from '../context/LocationContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 import { getUserInitials } from './AccountDrawer.jsx';
 import { getHomePathForRole } from './ProtectedRoute.jsx';
 
@@ -26,6 +29,7 @@ export default function Navbar() {
   const { itemsCount, openDrawer } = useCart();
   const { connected } = useSocket();
   const { coords, refreshLocation } = useLocation();
+  const { isLight, toggleTheme } = useTheme();
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
@@ -74,7 +78,7 @@ export default function Navbar() {
           />
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate font-serif text-lg font-bold tracking-wide sm:text-xl">
-              <span className="text-[#F5F2EB]">Ration</span>
+              <span className="rw-wordmark-ration text-[#F5F2EB]">Ration</span>
               <span className="text-[#F58220]">Wala</span>
             </span>
             {user && (
@@ -117,6 +121,26 @@ export default function Navbar() {
 
         {/* Desktop Nav */}
         <nav className="hidden items-center gap-3 text-xs font-medium tracking-wide md:flex">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isLight ? 'Switch to Dark Gold theme' : 'Switch to Light Blinkit theme'}
+            title={isLight ? 'Switch to Dark Gold theme' : 'Switch to Fresh Light theme'}
+            className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[#141418] px-3 py-1.5 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]"
+          >
+            {isLight ? (
+              <>
+                <Moon className="h-3.5 w-3.5 text-[#1B5E3A]" />
+                <span>Dark</span>
+              </>
+            ) : (
+              <>
+                <Sun className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span>Light</span>
+              </>
+            )}
+          </button>
+
           {installPrompt && (
             <button
               type="button"
@@ -242,6 +266,18 @@ export default function Navbar() {
 
         {/* Mobile Compact Actions */}
         <div className="flex shrink-0 items-center gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isLight ? 'Switch to Dark theme' : 'Switch to Light theme'}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#141417] text-stone-200"
+          >
+            {isLight ? (
+              <Moon className="h-4 w-4 text-[#1B5E3A]" />
+            ) : (
+              <Sun className="h-4 w-4 text-[#D4AF37]" />
+            )}
+          </button>
           {(!user || user.role === 'customer') && (
             <button
               type="button"

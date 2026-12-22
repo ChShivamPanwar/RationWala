@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { LocationProvider } from './context/LocationContext.jsx';
 import { SocketProvider } from './context/SocketContext.jsx';
+import { ThemeProvider } from './context/ThemeContext.jsx';
 import CartPage from './pages/CartPage.jsx';
 import CustomerOrdersPage from './pages/CustomerOrdersPage.jsx';
 import DeliveryDashboardPage from './pages/DeliveryDashboardPage.jsx';
@@ -39,17 +40,18 @@ function CustomerOrGuestOnly({ children }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <SocketProvider>
-          <LocationProvider>
-            <CartProvider>
-              <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#0A0A0B] text-[#F5F2EB]">
-                {/* Subtle luxury ambient spotlight */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none fixed inset-x-0 top-0 -z-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.10),transparent_70%)]"
-                />
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <SocketProvider>
+            <LocationProvider>
+              <CartProvider>
+                <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#0A0A0B] text-[#F5F2EB]">
+                  {/* Subtle ambient spotlight */}
+                  <div
+                    aria-hidden="true"
+                    className="rw-ambient-glow pointer-events-none fixed inset-x-0 top-0 -z-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.10),transparent_70%)]"
+                  />
 
                 <Navbar />
                 <CartDrawer />
@@ -122,7 +124,7 @@ export default function App() {
                       className="h-9 w-9 rounded-full object-cover ring-1 ring-white/15"
                     />
                     <p className="font-serif text-base font-bold tracking-wide">
-                      <span className="text-[#F5F2EB]">Ration</span>
+                      <span className="rw-wordmark-ration text-[#F5F2EB]">Ration</span>
                       <span className="text-[#F58220]">Wala</span>
                     </p>
                   </div>
@@ -136,5 +138,6 @@ export default function App() {
         </SocketProvider>
       </AuthProvider>
     </BrowserRouter>
+    </ThemeProvider>
   );
 }

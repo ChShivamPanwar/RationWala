@@ -20,6 +20,16 @@
     <meta property="og:title" content="RationWala — Neighborhood Essentials" />
     <meta property="og:image" content="/logo.png" />
     <title>RationWala — Neighborhood Essentials</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('rw_theme') || 'light';
+          document.documentElement.dataset.theme = t;
+          document.documentElement.classList.toggle('dark', t === 'dark');
+          document.documentElement.classList.toggle('light', t === 'light');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-[#0A0A0B] text-[#F5F2EB] antialiased selection:bg-[#D4AF37]/30 selection:text-[#F5F2EB]">
     <div id="root"></div>

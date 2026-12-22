@@ -8,11 +8,13 @@ import {
   LogOut,
   Mail,
   MapPin,
+  Moon,
   Navigation,
   Package,
   RefreshCw,
   Settings,
   ShieldCheck,
+  Sun,
   Trash2,
   User,
   Volume2,
@@ -25,6 +27,7 @@ import api, { getErrorMessage } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useLocation } from '../context/LocationContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 import { compressImageFile } from '../utils/image.js';
 import { isSoundEnabled, playOrderChime, setSoundEnabled } from '../utils/sound.js';
 
@@ -77,6 +80,7 @@ export default function AccountDrawer() {
   } = useAuth();
   const { clearCart } = useCart();
   const { coords, status: gpsStatus, refreshLocation } = useLocation();
+  const { isLight, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   // Orders tab state
@@ -803,6 +807,43 @@ export default function AccountDrawer() {
           {/* TAB 3: APP SETTINGS, PASSWORD & DELETE ACCOUNT */}
           {accountDrawerTab === 'settings' && (
             <div className="space-y-5">
+              {/* Theme Switcher */}
+              <div className="rounded-2xl border border-white/10 bg-[#17171C] p-4 space-y-3">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+                  {isLight ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                  Appearance Theme
+                </p>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-[#F5F2EB]">
+                      {isLight ? 'Fresh Express (Light)' : 'Editorial Gold (Dark)'}
+                    </p>
+                    <p className="text-xs text-stone-400">
+                      {isLight
+                        ? 'Blinkit/Zomato style Harvest Green & Saffron.'
+                        : 'Dark obsidian luxury with champagne gold.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1.5 text-xs font-semibold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black"
+                  >
+                    {isLight ? (
+                      <>
+                        <Moon className="h-3.5 w-3.5" />
+                        Dark
+                      </>
+                    ) : (
+                      <>
+                        <Sun className="h-3.5 w-3.5" />
+                        Light
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
               {/* App Preferences */}
               <div className="rounded-2xl border border-white/10 bg-[#17171C] p-4 space-y-3">
                 <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">

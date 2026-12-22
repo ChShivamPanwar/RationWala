@@ -139,7 +139,7 @@ export default function LoginPage() {
         />
         <div>
           <p className="font-serif text-lg font-bold leading-none">
-            <span className="text-[#F5F2EB]">Ration</span>
+            <span className="rw-wordmark-ration text-[#F5F2EB]">Ration</span>
             <span className="text-[#F58220]">Wala</span>
           </p>
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
