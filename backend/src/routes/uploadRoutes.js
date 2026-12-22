@@ -46,15 +46,15 @@ const upload = multer({
   },
 }).single('image');
 
-function uploadBufferToCloudinary(buffer, config) {
+function uploadBufferToCloudinary(buffer, config, folder = 'rationwala/products', width = 900) {
   cloudinary.config(config);
 
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
-        folder: 'rationwala/products',
+        folder,
         resource_type: 'image',
-        transformation: [{ width: 900, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
+        transformation: [{ width, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
       },
       (err, result) => {
         if (err) return reject(err);
@@ -108,6 +108,45 @@ router.post('/product-image', protect, authorize('shopkeeper'), (req, res) => {
 
     const localUrl = saveLocally(req.file);
     return res.status(201).json({ imageUrl: localUrl, storage: 'local' });
+  });
+});
+
+/**
+ * POST /api/uploads/avatar
+ * Allows any logged-in user (customer, shopkeeper, or delivery rider) to upload
+ * a profile picture to Cloudinary with automatic local fallback.
+ */
+router.post('/avatar', protect, (req, res) => {
+  upload(req, res, async (err) => {
+    if (err) {
+      return res.status(400).json({ message: err.message || 'Profile picture upload failed' });
+    }
+    if (!req.file) {
+      return res.status(400).json({ message: 'No image file provided' });
+    }
+
+    const cloudConfig = getCloudinaryConfig();
+    if (cloudConfig) {
+      try {
+        const result = await uploadBufferToCloudinary(
+          req.file.buffer,
+          cloudConfig,
+          'rationwala/avatars',
+          400
+        );
+        return res.status(201).json({ avatarUrl: result.secure_url, storage: 'cloudinary' });
+      } catch (cloudErr) {
+        console.warn(
+          'Cloudinary avatar upload failed, falling back to local storage:',
+          cloudErr?.message || cloudErr
+        );
+        const localUrl = saveLocally(req.file);
+        return res.status(201).json({ avatarUrl: localUrl, storage: 'local-fallback' });
+      }
+    }
+
+    const localUrl = saveLocally(req.file);
+    return res.status(201).json({ avatarUrl: localUrl, storage: 'local' });
   });
 });
 

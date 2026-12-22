@@ -1,13 +1,26 @@
-import { CheckCircle2, MapPin, Phone, RefreshCw, ShieldCheck, Store, Truck } from 'lucide-react';
+import {
+  CheckCircle2,
+  Crosshair,
+  MapPin,
+  Phone,
+  Radio,
+  RefreshCw,
+  ShieldCheck,
+  Store,
+  Truck,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import api, { getErrorMessage } from '../api/client.js';
+import LiveTrackingMap from '../components/LiveTrackingMap.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useLocation } from '../context/LocationContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
 import { playOrderChime } from '../utils/sound.js';
 
 export default function DeliveryDashboardPage() {
   const { user } = useAuth();
   const { socket } = useSocket();
+  const { coords, lastSyncedAt, refreshLocation } = useLocation();
 
   const [isAvailable, setIsAvailable] = useState(Boolean(user?.isAvailable));
   const [orders, setOrders] = useState([]);
@@ -120,6 +133,28 @@ export default function DeliveryDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                const pos = await refreshLocation();
+                if (pos) {
+                  setNotice('Live GPS location broadcast to customers!');
+                  setTimeout(() => setNotice(''), 3000);
+                }
+              }}
+              className={`flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                coords
+                  ? 'border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#D4AF37] hover:bg-[#D4AF37] hover:text-black'
+                  : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+              }`}
+            >
+              {coords ? (
+                <Radio className="h-3.5 w-3.5 animate-pulse" />
+              ) : (
+                <Crosshair className="h-3.5 w-3.5" />
+              )}
+              {coords ? 'Ping Live GPS' : 'Enable GPS'}
+            </button>
             <button
               type="button"
               onClick={loadDeliveries}
@@ -257,6 +292,15 @@ export default function DeliveryDashboardPage() {
                       </form>
                     </div>
                   </div>
+
+                  {/* Live Route Map for Delivery Partner */}
+                  <LiveTrackingMap
+                    shopLocation={order.shopId?.location}
+                    customerLocation={order.customerLocation}
+                    riderLocation={coords || order.riderLocation}
+                    riderName={user?.name || 'You'}
+                    shopName={order.shopId?.name || 'Pickup Shop'}
+                  />
                 </div>
               ))
             )}

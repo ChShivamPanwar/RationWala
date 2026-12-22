@@ -20,6 +20,26 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Enter a valid email address'],
     },
+    avatarUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    // Live GeoJSON location synced for customers, shopkeepers, and delivery riders
+    location: {
+      type: {
+        type: String,
+        enum: ['Point'],
+      },
+      coordinates: {
+        type: [Number], // [longitude, latitude]
+        default: undefined,
+      },
+    },
+    locationUpdatedAt: {
+      type: Date,
+      default: null,
+    },
     passwordHash: {
       type: String,
       required: [true, 'Password hash is required'],
@@ -82,6 +102,8 @@ const userSchema = new mongoose.Schema(
     },
   }
 );
+
+userSchema.index({ location: '2dsphere' }, { sparse: true });
 
 const User = mongoose.model('User', userSchema);
 export default User;

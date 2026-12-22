@@ -2,6 +2,8 @@ import { Phone, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
+import LiveTrackingMap from '../components/LiveTrackingMap.jsx';
+import { useLocation } from '../context/LocationContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
 
 const STEPS = ['placed', 'accepted', 'packed', 'out_for_delivery', 'delivered'];
@@ -17,7 +19,9 @@ const LABELS = {
 
 export default function CustomerOrdersPage() {
   const { socket } = useSocket();
+  const { coords } = useLocation();
   const [orders, setOrders] = useState([]);
+  const [liveMeta, setLiveMeta] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -45,8 +49,28 @@ export default function CustomerOrdersPage() {
       setOrders((prev) => prev.map((o) => (o._id === updated._id ? updated : o)));
     }
 
+    function handleOrderLocation(payload) {
+      if (!payload?.orderId) return;
+      setLiveMeta((prev) => ({
+        ...prev,
+        [payload.orderId]: {
+          distanceKm: payload.distanceKm,
+          etaMinutes: payload.etaMinutes,
+        },
+      }));
+      setOrders((prev) =>
+        prev.map((o) =>
+          o._id === payload.orderId ? { ...o, riderLocation: payload.riderLocation } : o
+        )
+      );
+    }
+
     socket.on('order:updated', handleOrderUpdated);
-    return () => socket.off('order:updated', handleOrderUpdated);
+    socket.on('order:location', handleOrderLocation);
+    return () => {
+      socket.off('order:updated', handleOrderUpdated);
+      socket.off('order:location', handleOrderLocation);
+    };
   }, [socket]);
 
   return (
@@ -192,6 +216,25 @@ export default function CustomerOrdersPage() {
                     )}
                   </div>
                 </div>
+
+                {/* Live Delivery Tracking Map + Real-Time ETA for active orders */}
+                {order.status !== 'delivered' && order.status !== 'cancelled' && (
+                  <LiveTrackingMap
+                    shopLocation={order.shopId?.location}
+                    customerLocation={
+                      order.customerLocation?.lat ? order.customerLocation : coords
+                    }
+                    riderLocation={
+                      order.riderLocation?.lat
+                        ? order.riderLocation
+                        : order.deliveryManId?.location
+                    }
+                    liveDistanceKm={liveMeta[order._id]?.distanceKm}
+                    liveEtaMinutes={liveMeta[order._id]?.etaMinutes}
+                    riderName={order.deliveryManId?.name || 'Delivery Partner'}
+                    shopName={order.shopId?.name || 'Local Shop'}
+                  />
+                )}
               </div>
             );
           })}

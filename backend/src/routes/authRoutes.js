@@ -12,6 +12,7 @@ import {
   resetPasswordWithOtp,
   toggleAvailability,
   updateEmail,
+  updateMyLocation,
   updateProfile,
   verifyLoginOtp,
 } from '../controllers/authController.js';
@@ -31,6 +32,7 @@ router.post('/reset-password', resetPasswordWithOtp);
 router.get('/me', protect, getMe);
 router.patch('/email', protect, updateEmail);
 router.patch('/profile', protect, updateProfile);
+router.patch('/location', protect, updateMyLocation);
 router.post('/me/password-otp', protect, requestMyPasswordOtp);
 router.patch('/password', protect, changePassword);
 router.patch('/availability', protect, authorize('delivery'), toggleAvailability);

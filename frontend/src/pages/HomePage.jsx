@@ -1,7 +1,20 @@
-import { ArrowRight, MapPin, Search, ShieldCheck, Sparkles, Store, Truck } from 'lucide-react';
+import {
+  ArrowRight,
+  Clock,
+  Crosshair,
+  MapPin,
+  Navigation,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Store,
+  Truck,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
+import { useLocation } from '../context/LocationContext.jsx';
 
 const SHOP_CATEGORIES = [
   'All',
@@ -14,21 +27,50 @@ const SHOP_CATEGORIES = [
   'Other',
 ];
 
+const RADIUS_OPTIONS = [10, 15, 20];
+
 export default function HomePage() {
+  const { coords, status: gpsStatus, error: gpsError, radiusKm, setRadiusKm, refreshLocation } =
+    useLocation();
+
   const [shops, setShops] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [pincode, setPincode] = useState('');
-  const [area, setArea] = useState('');
   const [openOnly, setOpenOnly] = useState(false);
+  const [deliverableOnly, setDeliverableOnly] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [locationActive, setLocationActive] = useState(false);
+  const [appliedRadiusKm, setAppliedRadiusKm] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  async function fetchShops(params = {}) {
+  async function fetchShops(overrides = {}) {
     setLoading(true);
     setError('');
     try {
+      const qVal = overrides.q !== undefined ? overrides.q : searchQuery;
+      const pinVal = overrides.pincode !== undefined ? overrides.pincode : pincode;
+      const openVal = overrides.openOnly !== undefined ? overrides.openOnly : openOnly;
+      const delivVal =
+        overrides.deliverableOnly !== undefined ? overrides.deliverableOnly : deliverableOnly;
+      const radVal = overrides.radiusKm !== undefined ? overrides.radiusKm : radiusKm;
+      const activeCoords = overrides.coords !== undefined ? overrides.coords : coords;
+
+      const params = {};
+      if (qVal.trim()) params.q = qVal.trim();
+      if (pinVal.trim()) params.pincode = pinVal.trim();
+      if (openVal) params.openOnly = 'true';
+      if (delivVal) params.deliverableOnly = 'true';
+      if (activeCoords) {
+        params.lat = activeCoords.lat;
+        params.lng = activeCoords.lng;
+        params.radiusKm = radVal;
+      }
+
       const res = await api.get('/shops', { params });
-      setShops(res.data.shops);
+      setShops(res.data.shops || []);
+      setLocationActive(Boolean(res.data.locationActive));
+      setAppliedRadiusKm(res.data.appliedRadiusKm ?? null);
     } catch (err) {
       setError(getErrorMessage(err, 'Could not load shops'));
     } finally {
@@ -36,25 +78,23 @@ export default function HomePage() {
     }
   }
 
+  // Re-query automatically whenever live GPS coordinates or selected 10-20 km radius changes
   useEffect(() => {
     fetchShops();
-  }, []);
+  }, [coords?.lat, coords?.lng, radiusKm]);
 
   function handleSearch(e) {
     e.preventDefault();
-    const params = {};
-    if (pincode.trim()) params.pincode = pincode.trim();
-    if (area.trim()) params.area = area.trim();
-    if (openOnly) params.openOnly = 'true';
-    fetchShops(params);
+    fetchShops();
   }
 
   function handleReset() {
+    setSearchQuery('');
     setPincode('');
-    setArea('');
     setOpenOnly(false);
+    setDeliverableOnly(false);
     setSelectedCategory('All');
-    fetchShops();
+    fetchShops({ q: '', pincode: '', openOnly: false, deliverableOnly: false });
   }
 
   const visibleShops =
@@ -63,7 +103,7 @@ export default function HomePage() {
       : shops.filter((s) => s.category === selectedCategory);
 
   return (
-    <div className="space-y-12 animate-fade-up">
+    <div className="space-y-10 animate-fade-up">
       {/* Editorial Hero */}
       <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#16161B] via-[#101014] to-[#0A0A0B] p-6 sm:p-10">
         <div
@@ -75,7 +115,7 @@ export default function HomePage() {
           <div className="lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
               <Sparkles className="h-3 w-3" />
-              Hyperlocal Neighborhood Commerce
+              Hyperlocal 10–20 km Neighborhood Discovery
             </div>
 
             <h1 className="mt-5 font-serif text-3xl font-semibold leading-tight text-[#F5F2EB] sm:text-5xl">
@@ -83,46 +123,130 @@ export default function HomePage() {
             </h1>
 
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-stone-400 sm:text-base">
-              Shop directly from local kirana, dairy, bakery, and medical stores where big apps
-              don&apos;t reach — delivered on time by each shop&apos;s own dedicated rider.
+              Discover trusted local kirana, dairy, bakery, medical, and gifting shops within
+              10–20 km of your live location — delivered by each shop&apos;s own dedicated rider.
             </p>
 
-            {/* Dark Glass Search Bar */}
+            {/* Live GPS Location & 10-20 km Radius Bar */}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/25 bg-[#121216] px-4 py-3 text-xs">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#D4AF37]">
+                  <Navigation className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-semibold text-[#F5F2EB]">
+                    {coords
+                      ? `Showing shops within ${radiusKm} km of your location`
+                      : gpsStatus === 'locating'
+                        ? 'Detecting your live GPS location...'
+                        : 'GPS location not connected yet'}
+                  </p>
+                  <p className="truncate text-[11px] text-stone-400">
+                    {coords
+                      ? `GPS: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`
+                      : gpsError || 'Allow location access to filter shops within 10–20 km.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {RADIUS_OPTIONS.map((km) => (
+                  <button
+                    key={km}
+                    type="button"
+                    onClick={() => setRadiusKm(km)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      radiusKm === km
+                        ? 'bg-[#D4AF37] text-black'
+                        : 'border border-white/15 bg-[#18181D] text-stone-300 hover:border-[#D4AF37]/50'
+                    }`}
+                  >
+                    {km} km
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => refreshLocation()}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1 text-[11px] font-semibold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black"
+                >
+                  <Crosshair className="h-3 w-3" />
+                  {coords ? 'Refresh GPS' : 'Detect GPS'}
+                </button>
+              </div>
+            </div>
+
+            {/* Global Shop Search Bar */}
             <form
               onSubmit={handleSearch}
-              className="mt-7 grid gap-2.5 rounded-2xl border border-white/10 bg-[#0A0A0B]/90 p-3 sm:grid-cols-12"
+              className="mt-4 grid gap-2.5 rounded-2xl border border-white/10 bg-[#0A0A0B]/90 p-3 sm:grid-cols-12"
             >
+              <div className="relative sm:col-span-5">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
+                <input
+                  type="text"
+                  placeholder="Search shops by name, category, or area..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-[#16161B] py-2.5 pl-9 pr-8 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setSearchQuery('');
+                      fetchShops({ q: '' });
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-500 hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
               <input
                 type="text"
                 maxLength={6}
-                placeholder="Pincode (201002)"
+                placeholder="Pincode"
                 value={pincode}
                 onChange={(e) => setPincode(e.target.value)}
-                className="rounded-xl border border-white/10 bg-[#16161B] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none sm:col-span-3"
+                className="rounded-xl border border-white/10 bg-[#16161B] px-3 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none sm:col-span-2"
               />
-              <input
-                type="text"
-                placeholder="Area or Mohalla"
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-                className="rounded-xl border border-white/10 bg-[#16161B] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none sm:col-span-4"
-              />
-              <label className="flex cursor-pointer items-center gap-2 px-2 text-xs text-stone-300 sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={openOnly}
-                  onChange={(e) => setOpenOnly(e.target.checked)}
-                  className="h-4 w-4 accent-[#D4AF37]"
-                />
-                Open now
-              </label>
+
+              <div className="flex flex-wrap items-center gap-3 px-2 text-xs text-stone-300 sm:col-span-2">
+                <label className="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={openOnly}
+                    onChange={(e) => {
+                      setOpenOnly(e.target.checked);
+                      fetchShops({ openOnly: e.target.checked });
+                    }}
+                    className="h-3.5 w-3.5 accent-[#D4AF37]"
+                  />
+                  Open
+                </label>
+                <label className="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={deliverableOnly}
+                    onChange={(e) => {
+                      setDeliverableOnly(e.target.checked);
+                      fetchShops({ deliverableOnly: e.target.checked });
+                    }}
+                    className="h-3.5 w-3.5 accent-[#D4AF37]"
+                  />
+                  Delivers
+                </label>
+              </div>
+
               <div className="flex gap-2 sm:col-span-3">
                 <button
                   type="submit"
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158]"
                 >
                   <Search className="h-3.5 w-3.5" />
-                  Find
+                  Search
                 </button>
                 <button
                   type="button"
@@ -137,21 +261,34 @@ export default function HomePage() {
 
           {/* Right Editorial Pillar Card */}
           <div className="space-y-3 rounded-2xl border border-white/10 bg-[#111115]/90 p-5 lg:col-span-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
-              The RationWala Promise
-            </p>
+            <div className="flex items-center gap-3 pb-1">
+              <img
+                src="/logo.png"
+                alt="RationWala"
+                className="h-11 w-11 rounded-full object-cover shadow-md ring-1 ring-[#D4AF37]/40"
+              />
+              <div>
+                <p className="font-serif text-base font-bold leading-none">
+                  <span className="text-[#F5F2EB]">Ration</span>
+                  <span className="text-[#F58220]">Wala</span>
+                </p>
+                <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+                  The RationWala Promise
+                </p>
+              </div>
+            </div>
             {[
               {
                 num: '01',
                 icon: Store,
-                title: 'Direct from Local Shops',
-                desc: 'Real prices straight from trusted neighborhood shopkeepers.',
+                title: '10–20 km Hyperlocal Radius',
+                desc: 'Only nearby neighborhood shops appear so orders stay fast and fresh.',
               },
               {
                 num: '02',
                 icon: Truck,
-                title: 'Own Dedicated Riders',
-                desc: 'Every shop dispatches with their own local delivery partner.',
+                title: 'Live Rider Map & ETA',
+                desc: 'Track each shop’s dedicated delivery partner moving live to your door.',
               },
               {
                 num: '03',
@@ -188,7 +325,7 @@ export default function HomePage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
-              Curated Storefronts
+              {locationActive ? `Within ${appliedRadiusKm} km of You` : 'Curated Storefronts'}
             </p>
             <h2 className="mt-1 font-serif text-2xl font-semibold text-[#F5F2EB] sm:text-3xl">
               Local Shops Near You
@@ -234,11 +371,24 @@ export default function HomePage() {
           <div className="rounded-2xl border border-dashed border-white/15 bg-[#141417] p-12 text-center">
             <Store className="mx-auto h-9 w-9 text-[#D4AF37]/70" />
             <p className="mt-3 font-serif text-lg text-[#F5F2EB]">
-              No shops matched this search yet
+              {locationActive
+                ? `No shops found within ${appliedRadiusKm} km`
+                : 'No shops matched this search yet'}
             </p>
             <p className="mt-1 text-xs text-stone-400">
-              Try resetting filters, or sign up as a shopkeeper to list your neighborhood store.
+              {locationActive
+                ? 'Try expanding the radius to 20 km or clearing your search query.'
+                : 'Try resetting filters, or sign up as a shopkeeper to list your neighborhood store.'}
             </p>
+            {locationActive && radiusKm < 20 && (
+              <button
+                type="button"
+                onClick={() => setRadiusKm(20)}
+                className="mt-4 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-bold uppercase tracking-wider text-black hover:bg-[#E5C158]"
+              >
+                Expand Radius to 20 km
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -249,24 +399,32 @@ export default function HomePage() {
                 className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#141417] p-5 transition duration-300 hover:-translate-y-1 hover:border-[#D4AF37]/50 hover:shadow-[0_12px_40px_-15px_rgba(212,175,55,0.25)]"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wider text-stone-300">
                       {shop.category}
                     </span>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                        shop.isOpen
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                          : 'border-red-500/30 bg-red-500/10 text-red-400'
-                      }`}
-                    >
+                    <div className="flex items-center gap-1.5">
+                      {shop.distanceKm !== undefined && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#D4AF37]">
+                          <Navigation className="h-2.5 w-2.5" />
+                          {shop.distanceKm} km
+                        </span>
+                      )}
                       <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          shop.isOpen ? 'bg-emerald-400' : 'bg-red-400'
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                          shop.isOpen
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                            : 'border-red-500/30 bg-red-500/10 text-red-400'
                         }`}
-                      />
-                      {shop.isOpen ? 'Open' : 'Closed'}
-                    </span>
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            shop.isOpen ? 'bg-emerald-400' : 'bg-red-400'
+                          }`}
+                        />
+                        {shop.isOpen ? 'Open' : 'Closed'}
+                      </span>
+                    </div>
                   </div>
 
                   <h3 className="mt-4 font-serif text-xl font-semibold text-[#F5F2EB] transition group-hover:text-[#D4AF37]">
@@ -276,6 +434,21 @@ export default function HomePage() {
                     <MapPin className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]/80" />
                     {shop.area}, {shop.pincode}
                   </p>
+                  {shop.deliveryEnabled === false ? (
+                    <p className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-[11px] font-medium text-red-300">
+                      Home delivery paused
+                    </p>
+                  ) : shop.withinDeliveryRange === false ? (
+                    <p className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+                      Outside shop&apos;s {shop.deliveryRadiusKm ?? 10} km delivery range
+                    </p>
+                  ) : (
+                    <p className="mt-1 flex items-center gap-1.5 text-[11px] text-emerald-300/90">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      Delivers up to {shop.deliveryRadiusKm ?? 10} km
+                      {shop.etaMinutes ? ` • ~${shop.etaMinutes} mins` : ''}
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-stone-400">

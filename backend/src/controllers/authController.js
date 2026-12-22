@@ -4,6 +4,9 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import Shop from '../models/Shop.js';
 import User from '../models/User.js';
+import { broadcastRiderLocation } from '../socket/socket.js';
+import { buildGeoPoint, parseCoords } from '../utils/geo.js';
+import { normalizeImageUrl } from '../utils/imageUrl.js';
 import { isEmailConfigured, maskEmail, sendOtpEmail } from '../utils/mailer.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -207,7 +210,7 @@ export async function updateEmail(req, res) {
  */
 export async function updateProfile(req, res) {
   try {
-    const { name, phone, email, address } = req.body;
+    const { name, phone, email, address, avatarUrl } = req.body;
 
     if (name !== undefined) {
       const cleanName = String(name).trim();
@@ -215,6 +218,11 @@ export async function updateProfile(req, res) {
         return res.status(400).json({ message: 'Name cannot be empty' });
       }
       req.user.name = cleanName;
+    }
+
+    if (avatarUrl !== undefined) {
+      const cleanAvatar = String(avatarUrl || '').trim();
+      req.user.avatarUrl = cleanAvatar ? normalizeImageUrl(cleanAvatar) : '';
     }
 
     if (phone !== undefined) {
@@ -267,6 +275,57 @@ export async function updateProfile(req, res) {
     }
     console.error('Update profile error:', error);
     return res.status(500).json({ message: 'Server error updating profile' });
+  }
+}
+
+/**
+ * PATCH /api/auth/location
+ * Syncs live GPS location for any user role (customer, shopkeeper, delivery).
+ * - Shopkeepers automatically sync shop location if unset (or when syncShop=true).
+ * - Delivery riders also broadcast live coordinates + ETA to active orders via Socket.io.
+ */
+export async function updateMyLocation(req, res) {
+  try {
+    const coords = parseCoords(req.body?.lat, req.body?.lng);
+    if (!coords) {
+      return res.status(400).json({ message: 'Valid latitude and longitude are required' });
+    }
+
+    const now = new Date();
+    req.user.location = buildGeoPoint(coords.lat, coords.lng);
+    req.user.locationUpdatedAt = now;
+    await req.user.save();
+
+    let shopSynced = false;
+    if (req.user.role === 'shopkeeper') {
+      const shop = await Shop.findOne({ ownerId: req.user._id });
+      const needsCoords = !shop?.location?.coordinates || shop.location.coordinates.length !== 2;
+      if (shop && (req.body?.syncShop === true || needsCoords)) {
+        shop.location = buildGeoPoint(coords.lat, coords.lng);
+        await shop.save();
+        shopSynced = true;
+      }
+    }
+
+    let activeOrderUpdates = [];
+    if (req.user.role === 'delivery') {
+      activeOrderUpdates = await broadcastRiderLocation(
+        req.app.get('io'),
+        req.user._id,
+        coords.lat,
+        coords.lng
+      );
+    }
+
+    return res.json({
+      user: req.user,
+      location: coords,
+      shopSynced,
+      activeOrderUpdates,
+    });
+  } catch (error) {
+    console.error('Update location error:', error);
+    return res.status(500).json({ message: 'Server error updating location' });
   }
 }
 

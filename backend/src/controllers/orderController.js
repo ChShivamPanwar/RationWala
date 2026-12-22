@@ -2,6 +2,7 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import Shop from '../models/Shop.js';
 import User from '../models/User.js';
+import { extractLatLng, haversineKm, parseCoords } from '../utils/geo.js';
 
 /**
  * Populates order references and emits real-time updates to involved rooms.
@@ -11,9 +12,9 @@ async function emitOrderEvent(req, order, eventName = 'order:updated') {
   if (!io) return;
 
   const populated = await Order.findById(order._id)
-    .populate('shopId', 'name phone area address')
+    .populate('shopId', 'name phone area address location')
     .populate('customerId', 'name phone')
-    .populate('deliveryManId', 'name phone');
+    .populate('deliveryManId', 'name phone location locationUpdatedAt');
 
   if (!populated) return;
 
@@ -54,6 +55,30 @@ export async function createOrder(req, res) {
     }
     if (!shop.isOpen) {
       return res.status(400).json({ message: 'This shop is currently closed' });
+    }
+    if (shop.deliveryEnabled === false) {
+      return res.status(400).json({
+        message: `${shop.name} is currently not offering home delivery`,
+      });
+    }
+
+    const resolvedCustomerCoords =
+      parseCoords(req.body?.customerLocation?.lat, req.body?.customerLocation?.lng) ||
+      extractLatLng(req.user?.location);
+    const shopCoords = extractLatLng(shop.location);
+    if (resolvedCustomerCoords && shopCoords) {
+      const distanceKm = haversineKm(
+        shopCoords.lat,
+        shopCoords.lng,
+        resolvedCustomerCoords.lat,
+        resolvedCustomerCoords.lng
+      );
+      const maxRange = shop.deliveryRadiusKm ?? 10;
+      if (distanceKm > maxRange) {
+        return res.status(400).json({
+          message: `You are ${distanceKm} km away. ${shop.name} only delivers within ${maxRange} km.`,
+        });
+      }
     }
 
     const qtyByProduct = new Map();
@@ -153,6 +178,9 @@ export async function createOrder(req, res) {
       paymentMethod,
       address,
       deliveryOtp,
+      ...(resolvedCustomerCoords
+        ? { customerLocation: { lat: resolvedCustomerCoords.lat, lng: resolvedCustomerCoords.lng } }
+        : {}),
     });
 
     await emitOrderEvent(req, order, 'order:new');
@@ -174,8 +202,8 @@ export async function createOrder(req, res) {
 export async function getMyOrders(req, res) {
   try {
     const orders = await Order.find({ customerId: req.user._id })
-      .populate('shopId', 'name phone area')
-      .populate('deliveryManId', 'name phone')
+      .populate('shopId', 'name phone area address location')
+      .populate('deliveryManId', 'name phone location locationUpdatedAt')
       .sort({ createdAt: -1 });
     return res.json({ orders });
   } catch (error) {
@@ -196,8 +224,9 @@ export async function getShopOrders(req, res) {
     }
 
     const orders = await Order.find({ shopId: shop._id })
+      .populate('shopId', 'name phone area address location')
       .populate('customerId', 'name phone')
-      .populate('deliveryManId', 'name phone')
+      .populate('deliveryManId', 'name phone location locationUpdatedAt')
       .sort({ createdAt: -1 });
     return res.json({ orders });
   } catch (error) {
@@ -263,6 +292,14 @@ export async function assignDeliveryMan(req, res) {
 
     order.deliveryManId = rider._id;
     order.status = 'out_for_delivery';
+    const initialRiderCoords = extractLatLng(rider.location) || extractLatLng(shop.location);
+    if (initialRiderCoords) {
+      order.riderLocation = {
+        lat: initialRiderCoords.lat,
+        lng: initialRiderCoords.lng,
+        updatedAt: new Date(),
+      };
+    }
     await order.save();
     await emitOrderEvent(req, order, 'order:assigned');
 
@@ -280,7 +317,7 @@ export async function assignDeliveryMan(req, res) {
 export async function getDeliveryOrders(req, res) {
   try {
     const orders = await Order.find({ deliveryManId: req.user._id })
-      .populate('shopId', 'name address phone')
+      .populate('shopId', 'name address phone location')
       .populate('customerId', 'name phone')
       .sort({ createdAt: -1 });
     return res.json({ orders });

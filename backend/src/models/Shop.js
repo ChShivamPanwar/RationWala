@@ -54,12 +54,35 @@ const shopSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    // Shopkeeper-controlled delivery toggle & max delivery range (1 to 20 km)
+    deliveryEnabled: {
+      type: Boolean,
+      default: true,
+    },
+    deliveryRadiusKm: {
+      type: Number,
+      default: 10,
+      min: [1, 'Delivery range must be at least 1 km'],
+      max: [20, 'Delivery range cannot exceed 20 km'],
+    },
+    // GeoJSON location for hyperlocal 10-20 km shop discovery & delivery maps
+    location: {
+      type: {
+        type: String,
+        enum: ['Point'],
+      },
+      coordinates: {
+        type: [Number], // [longitude, latitude]
+        default: undefined,
+      },
+    },
   },
   { timestamps: true }
 );
 
-// Speeds up customer searches filtering open shops by pincode
+// Speeds up customer searches filtering open shops by pincode or radius
 shopSchema.index({ pincode: 1, isOpen: 1 });
+shopSchema.index({ location: '2dsphere' }, { sparse: true });
 
 const Shop = mongoose.model('Shop', shopSchema);
 export default Shop;

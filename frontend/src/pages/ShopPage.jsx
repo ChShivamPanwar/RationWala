@@ -1,13 +1,27 @@
-import { ArrowLeft, MapPin, Minus, Phone, Plus, Search, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, MapPin, Minus, Phone, Plus, Search, ShoppingBag, Tag, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
 import ProductImage from '../components/ProductImage.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useLocation } from '../context/LocationContext.jsx';
+
+function computeDistanceKm(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 100) / 100;
+}
 
 export default function ShopPage() {
   const { shopId } = useParams();
   const { cart, addToCart, updateQty, openDrawer, itemsCount, itemsTotal } = useCart();
+  const { coords } = useLocation();
 
   const [shop, setShop] = useState(null);
   const [products, setProducts] = useState([]);
@@ -23,7 +37,7 @@ export default function ShopPage() {
       .get(`/shops/${shopId}`)
       .then((res) => {
         setShop(res.data.shop);
-        setProducts(res.data.products);
+        setProducts(res.data.products || []);
       })
       .catch((err) => setError(getErrorMessage(err, 'Could not load shop')))
       .finally(() => setLoading(false));
@@ -41,19 +55,53 @@ export default function ShopPage() {
     );
   }
 
-  const categories = ['All', ...new Set(products.map((p) => p.category || 'General'))];
+  // Build category counts cleanly for category chips & grouped sections
+  const categoryCounts = products.reduce((acc, p) => {
+    const cat = p.category?.trim() || 'General';
+    acc[cat] = (acc[cat] || 0) + 1;
+    return acc;
+  }, {});
+  const categories = ['All', ...Object.keys(categoryCounts).sort()];
+
+  const q = searchQuery.trim().toLowerCase();
   const visibleProducts = products.filter((p) => {
-    const matchesCategory =
-      selectedCategory === 'All' || (p.category || 'General') === selectedCategory;
+    const cat = p.category?.trim() || 'General';
+    const matchesCategory = selectedCategory === 'All' || cat === selectedCategory;
     const matchesSearch =
-      !searchQuery.trim() || p.name.toLowerCase().includes(searchQuery.trim().toLowerCase());
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      cat.toLowerCase().includes(q) ||
+      (p.unit || '').toLowerCase().includes(q);
     return matchesCategory && matchesSearch;
   });
+
+  // Group visible products by category so customers can browse effortlessly by aisle/category
+  const groupedSections = Object.entries(
+    visibleProducts.reduce((groups, product) => {
+      const cat = product.category?.trim() || 'General';
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push(product);
+      return groups;
+    }, {})
+  ).sort(([a], [b]) => a.localeCompare(b));
 
   function getQtyInCart(productId) {
     if (cart.shop?._id !== shop._id) return 0;
     return cart.items.find((i) => i.product._id === productId)?.qty || 0;
   }
+
+  const deliveryEnabled = shop.deliveryEnabled !== false;
+  const deliveryRadiusKm = shop.deliveryRadiusKm ?? 10;
+  const shopCoords =
+    Array.isArray(shop.location?.coordinates) && shop.location.coordinates.length === 2
+      ? { lat: shop.location.coordinates[1], lng: shop.location.coordinates[0] }
+      : null;
+  const distanceKm =
+    coords && shopCoords
+      ? computeDistanceKm(coords.lat, coords.lng, shopCoords.lat, shopCoords.lng)
+      : null;
+  const outOfRange = distanceKm !== null && distanceKm > deliveryRadiusKm;
+  const deliveryBlocked = !deliveryEnabled || outOfRange;
 
   return (
     <div className="space-y-8 pb-24 animate-fade-up">
@@ -62,7 +110,7 @@ export default function ShopPage() {
         className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#D4AF37] transition hover:text-[#E5C158]"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Directory
+        Back to Nearby Shops
       </Link>
 
       {/* Editorial Shop Header */}
@@ -107,6 +155,12 @@ export default function ShopPage() {
             <p className="mt-0.5 text-xs text-stone-400">
               Minimum Order: <strong className="text-[#F5F2EB]">₹{shop.minOrder || 0}</strong>
             </p>
+            <p className="mt-0.5 text-xs text-stone-400">
+              Delivery Range:{' '}
+              <strong className={deliveryEnabled ? 'text-[#D4AF37]' : 'text-red-400'}>
+                {deliveryEnabled ? `Up to ${deliveryRadiusKm} km` : 'Paused'}
+              </strong>
+            </p>
           </div>
         </div>
 
@@ -115,157 +169,205 @@ export default function ShopPage() {
             This store is currently closed and not accepting orders right now.
           </div>
         )}
+        {shop.isOpen && !deliveryEnabled && (
+          <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
+            This shopkeeper has paused home delivery right now.
+          </div>
+        )}
+        {shop.isOpen && deliveryEnabled && outOfRange && (
+          <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+            You are {distanceKm} km away — {shop.name} only delivers within {deliveryRadiusKm} km.
+          </div>
+        )}
       </section>
 
-      {/* Filter & In-Shop Search */}
+      {/* In-Shop Search Bar & Category Pills */}
       {products.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-4 rounded-2xl border border-white/10 bg-[#121216] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative w-full sm:max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
+              <input
+                type="text"
+                placeholder={`Search items inside ${shop.name}...`}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full rounded-full border border-white/10 bg-[#1A1A1F] py-2.5 pl-10 pr-9 text-xs text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none sm:text-sm"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear product search"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <span className="text-xs text-stone-400">
+              Showing <strong className="text-[#F5F2EB]">{visibleProducts.length}</strong> of{' '}
+              {products.length} item(s)
+            </span>
+          </div>
+
           <div className="flex flex-wrap gap-2">
             {categories.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                   selectedCategory === cat
                     ? 'bg-[#D4AF37] font-semibold text-black'
-                    : 'border border-white/10 bg-[#141417] text-stone-300 hover:border-[#D4AF37]/40'
+                    : 'border border-white/10 bg-[#18181D] text-stone-300 hover:border-[#D4AF37]/40 hover:text-white'
                 }`}
               >
-                {cat}
+                {cat}{' '}
+                <span className={selectedCategory === cat ? 'text-black/70' : 'text-stone-500'}>
+                  ({cat === 'All' ? products.length : categoryCounts[cat]})
+                </span>
               </button>
             ))}
           </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-500" />
-            <input
-              type="text"
-              placeholder="Search items in shop..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-full border border-white/10 bg-[#141417] py-2 pl-9 pr-4 text-xs text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none"
-            />
-          </div>
         </div>
       )}
 
-      {/* Product Grid */}
-      {visibleProducts.length === 0 ? (
+      {/* Categorized Product Sections */}
+      {groupedSections.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 bg-[#141417] p-12 text-center text-sm text-stone-400">
-          No matching products found.
+          No matching products found inside {shop.name}.
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleProducts.map((product) => {
-            const qty = getQtyInCart(product._id);
-            const hasStockCap = product.stockQty !== null && product.stockQty !== undefined;
-            const soldOut = !product.inStock || (hasStockCap && product.stockQty <= 0);
-            const canOrder = shop.isOpen && !soldOut;
-            const atLimit = hasStockCap && qty >= product.stockQty;
-
-            return (
-              <div
-                key={product._id}
-                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#141417] transition duration-300 hover:border-[#D4AF37]/40"
-              >
-                <div>
-                  <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-white/10 bg-[#0D0D10]">
-                    <ProductImage
-                      src={product.imageUrl}
-                      alt={product.name}
-                      category={product.category || 'Essential'}
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                    />
-
-                    {soldOut ? (
-                      <span className="absolute right-3 top-3 rounded-full border border-red-500/40 bg-black/85 px-2.5 py-0.5 text-[11px] font-semibold text-red-400">
-                        Out of Stock
-                      </span>
-                    ) : (
-                      hasStockCap &&
-                      product.stockQty <= 5 && (
-                        <span className="absolute right-3 top-3 rounded-full border border-amber-500/40 bg-black/85 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-                          Only {product.stockQty} left
-                        </span>
-                      )
-                    )}
-                  </div>
-
-                  <div className="p-4">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D4AF37]/80">
-                      {product.category || 'General'}
-                    </span>
-                    <h3 className="mt-1 font-serif text-lg font-semibold text-[#F5F2EB]">
-                      {product.name}
-                    </h3>
-                    <p className="text-xs text-stone-400">
-                      {product.unit}
-                      {hasStockCap && !soldOut ? ` • ${product.stockQty} in stock` : ''}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-white/5 px-4 py-3.5">
-                  <span className="text-lg font-bold text-[#D4AF37]">₹{product.price}</span>
-
-                  {qty > 0 ? (
-                    <div className="flex items-center gap-2 rounded-full border border-[#D4AF37] bg-[#D4AF37]/10 px-2.5 py-1">
-                      <button
-                        type="button"
-                        onClick={() => updateQty(product._id, -1)}
-                        className="rounded-full p-1 text-[#D4AF37] hover:bg-[#D4AF37]/20"
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="min-w-4 text-center text-sm font-bold text-[#F5F2EB]">
-                        {qty}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={atLimit}
-                        onClick={() => updateQty(product._id, 1)}
-                        title={atLimit ? `Only ${product.stockQty} available` : 'Increase quantity'}
-                        className="rounded-full p-1 text-[#D4AF37] hover:bg-[#D4AF37]/20 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!canOrder}
-                      onClick={() => addToCart(product, shop)}
-                      className="rounded-full bg-[#D4AF37] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-stone-500"
-                    >
-                      {!shop.isOpen ? 'Closed' : soldOut ? 'Sold Out' : '+ Add'}
-                    </button>
-                  )}
-                </div>
+        <div className="space-y-8">
+          {groupedSections.map(([categoryName, items]) => (
+            <section key={categoryName} className="space-y-4">
+              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                <h2 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#F5F2EB]">
+                  <Tag className="h-4 w-4 text-[#D4AF37]" />
+                  <span>{categoryName}</span>
+                </h2>
+                <span className="text-xs text-stone-400">{items.length} item(s)</span>
               </div>
-            );
-          })}
+
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {items.map((product) => {
+                  const qty = getQtyInCart(product._id);
+                  const hasStockCap = product.stockQty !== null && product.stockQty !== undefined;
+                  const soldOut = !product.inStock || (hasStockCap && product.stockQty <= 0);
+                  const canOrder = shop.isOpen && !soldOut && !deliveryBlocked;
+                  const atLimit = hasStockCap && qty >= product.stockQty;
+
+                  return (
+                    <div
+                      key={product._id}
+                      className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#141417] transition duration-300 hover:border-[#D4AF37]/40"
+                    >
+                      <div>
+                        <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-white/10 bg-[#0D0D10]">
+                          <ProductImage
+                            src={product.imageUrl}
+                            alt={product.name}
+                            category={product.category || 'Essential'}
+                            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                          />
+
+                          {soldOut ? (
+                            <span className="absolute right-3 top-3 rounded-full border border-red-500/40 bg-black/85 px-2.5 py-0.5 text-[11px] font-semibold text-red-400">
+                              Out of Stock
+                            </span>
+                          ) : (
+                            hasStockCap &&
+                            product.stockQty <= 5 && (
+                              <span className="absolute right-3 top-3 rounded-full border border-amber-500/40 bg-black/85 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                                Only {product.stockQty} left
+                              </span>
+                            )
+                          )}
+                        </div>
+
+                        <div className="p-4">
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D4AF37]/80">
+                            {product.category || 'General'}
+                          </span>
+                          <h3 className="mt-1 font-serif text-lg font-semibold text-[#F5F2EB]">
+                            {product.name}
+                          </h3>
+                          <p className="text-xs text-stone-400">
+                            {product.unit}
+                            {hasStockCap && !soldOut ? ` • ${product.stockQty} in stock` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-white/5 px-4 py-3.5">
+                        <span className="text-lg font-bold text-[#D4AF37]">₹{product.price}</span>
+
+                        {qty > 0 ? (
+                          <div className="flex items-center gap-2 rounded-full border border-[#D4AF37] bg-[#D4AF37]/10 px-2.5 py-1">
+                            <button
+                              type="button"
+                              onClick={() => updateQty(product._id, -1)}
+                              className="rounded-full p-1 text-[#D4AF37] hover:bg-[#D4AF37]/20"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="min-w-4 text-center text-sm font-bold text-[#F5F2EB]">
+                              {qty}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={atLimit}
+                              onClick={() => updateQty(product._id, 1)}
+                              title={
+                                atLimit ? `Only ${product.stockQty} available` : 'Increase quantity'
+                              }
+                              className="rounded-full p-1 text-[#D4AF37] hover:bg-[#D4AF37]/20 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canOrder}
+                            onClick={() => addToCart(product, shop)}
+                            className="rounded-full bg-[#D4AF37] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-stone-500"
+                          >
+                            {!shop.isOpen
+                              ? 'Closed'
+                              : !deliveryEnabled
+                                ? 'No Delivery'
+                                : outOfRange
+                                  ? 'Out of Range'
+                                  : soldOut
+                                    ? 'Sold Out'
+                                    : '+ Add'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       )}
 
-      {/* Floating Glass Bag Bar */}
-      {itemsCount > 0 && (
-        <div className="fixed inset-x-0 bottom-5 z-20 mx-auto max-w-xl px-4">
+      {/* Floating Mobile & Desktop Bag Bar */}
+      {itemsCount > 0 && cart.shop?._id === shop._id && (
+        <div className="fixed bottom-5 left-1/2 z-30 w-[92%] max-w-md -translate-x-1/2">
           <button
             type="button"
             onClick={openDrawer}
-            className="flex w-full items-center justify-between rounded-full border border-[#D4AF37]/50 bg-[#141417]/95 px-6 py-3.5 text-[#F5F2EB] shadow-[0_12px_40px_rgba(0,0,0,0.8)] backdrop-blur-xl transition hover:border-[#D4AF37]"
+            className="flex w-full items-center justify-between rounded-full border border-[#D4AF37]/60 bg-[#141417]/95 px-5 py-3.5 text-sm shadow-2xl backdrop-blur-xl transition hover:border-[#D4AF37]"
           >
-            <div className="flex items-center gap-3 text-sm">
-              <ShoppingBag className="h-5 w-5 text-[#D4AF37]" />
-              <span>
-                <strong>{itemsCount}</strong> item(s) •{' '}
-                <strong className="text-[#D4AF37]">₹{itemsTotal}</strong>
-              </span>
-            </div>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">
-              View Bag →
+            <span className="flex items-center gap-2 font-semibold text-[#F5F2EB]">
+              <ShoppingBag className="h-4 w-4 text-[#D4AF37]" />
+              {itemsCount} item{itemsCount > 1 ? 's' : ''} in bag
             </span>
+            <span className="font-bold text-[#D4AF37]">₹{itemsTotal} • View Bag →</span>
           </button>
         </div>
       )}

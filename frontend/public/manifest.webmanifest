@@ -1,13 +1,13 @@
 {
-  "name": "RationWala - Local Shop Delivery",
+  "name": "RationWala — Neighborhood Essentials",
   "short_name": "RationWala",
-  "description": "Order groceries and daily essentials from your local shops, delivered by their own riders.",
+  "description": "Order groceries and daily essentials from your local shops within 10-20 km, delivered by their own riders.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f8fafc",
-  "theme_color": "#059669",
+  "background_color": "#0A0A0B",
+  "theme_color": "#1B5E3A",
   "icons": [
     {
       "src": "/icon-192.png",

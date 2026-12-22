@@ -1,10 +1,11 @@
-import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { Minus, Navigation, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
 import ProductImage from '../components/ProductImage.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useLocation } from '../context/LocationContext.jsx';
 
 const INPUT_CLASS =
   'w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none';
@@ -12,6 +13,7 @@ const INPUT_CLASS =
 export default function CartPage() {
   const { user } = useAuth();
   const { cart, updateQty, clearCart, itemsTotal } = useCart();
+  const { coords, refreshLocation } = useLocation();
   const navigate = useNavigate();
 
   const [address, setAddress] = useState({
@@ -75,6 +77,7 @@ export default function CartPage() {
         items: cart.items.map((i) => ({ productId: i.product._id, qty: i.qty })),
         address,
         paymentMethod: 'COD',
+        ...(coords ? { customerLocation: { lat: coords.lat, lng: coords.lng } } : {}),
       });
       clearCart();
       navigate('/orders');
@@ -170,6 +173,22 @@ export default function CartPage() {
           <p className="mt-1 text-xs text-stone-400">
             Include a clear nearby landmark so the shop&apos;s delivery rider reaches you on time.
           </p>
+
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#1A1A1F] px-3 py-2 text-xs">
+            <span className="flex items-center gap-1.5 text-stone-300">
+              <Navigation className="h-3.5 w-3.5 text-[#D4AF37]" />
+              {coords
+                ? `GPS pin attached (${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)})`
+                : 'Attach GPS pin for live rider ETA'}
+            </span>
+            <button
+              type="button"
+              onClick={() => refreshLocation()}
+              className="rounded-full border border-[#D4AF37]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#D4AF37] hover:bg-[#D4AF37] hover:text-black"
+            >
+              {coords ? 'Update' : 'Detect'}
+            </button>
+          </div>
 
           {error && (
             <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">

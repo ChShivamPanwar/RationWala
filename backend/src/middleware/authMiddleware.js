@@ -28,6 +28,25 @@ export async function protect(req, res, next) {
 }
 
 /**
+ * Optional auth middleware for public browse endpoints that apply extra rules
+ * when a signed-in user (such as a shopkeeper) calls them.
+ */
+export async function optionalProtect(req, _res, next) {
+  try {
+    const authHeader = req.headers.authorization || '';
+    if (authHeader.startsWith('Bearer ')) {
+      const token = authHeader.split(' ')[1];
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const user = await User.findById(decoded.userId);
+      if (user) req.user = user;
+    }
+  } catch {
+    // Invalid/expired optional token is treated as guest on public endpoints
+  }
+  next();
+}
+
+/**
  * Restricts access to users whose role is included in allowedRoles.
  * Must be used after protect().
  */

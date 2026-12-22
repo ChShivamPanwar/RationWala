@@ -2,6 +2,7 @@ import {
   ChevronRight,
   Download,
   LogOut,
+  MapPin,
   Menu,
   Package,
   Settings,
@@ -15,13 +16,21 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useLocation } from '../context/LocationContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
 import { getUserInitials } from './AccountDrawer.jsx';
+import { getHomePathForRole } from './ProtectedRoute.jsx';
 
 export default function Navbar() {
   const { user, logout, openAccountDrawer } = useAuth();
   const { itemsCount, openDrawer } = useCart();
   const { connected } = useSocket();
+  const { coords, refreshLocation } = useLocation();
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatarUrl]);
   const navigate = useNavigate();
   const [installPrompt, setInstallPrompt] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -54,16 +63,19 @@ export default function Navbar() {
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0A0A0B]/90 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <Link
-          to="/"
+          to={getHomePathForRole(user?.role)}
           onClick={() => setMobileOpen(false)}
           className="group flex min-w-0 items-center gap-2.5"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 font-serif text-sm font-bold text-[#D4AF37] transition group-hover:bg-[#D4AF37] group-hover:text-black">
-            RW
-          </span>
+          <img
+            src="/logo.png"
+            alt="RationWala logo"
+            className="h-10 w-10 shrink-0 rounded-full object-cover shadow-md ring-1 ring-[#D4AF37]/40 transition group-hover:scale-105 group-hover:ring-[#D4AF37]"
+          />
           <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-serif text-lg font-semibold tracking-wide text-[#F5F2EB] sm:text-xl">
-              RationWala
+            <span className="truncate font-serif text-lg font-bold tracking-wide sm:text-xl">
+              <span className="text-[#F5F2EB]">Ration</span>
+              <span className="text-[#F58220]">Wala</span>
             </span>
             {user && (
               <span
@@ -81,6 +93,24 @@ export default function Navbar() {
                 />
                 {connected ? 'Live' : 'Sync'}
               </span>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  refreshLocation(user.role === 'shopkeeper');
+                }}
+                title={coords ? `GPS active (${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)}) — click to refresh` : 'Tap to connect GPS location'}
+                className={`hidden items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider lg:inline-flex ${
+                  coords
+                    ? 'border-[#D4AF37]/30 bg-[#D4AF37]/10 text-[#D4AF37]'
+                    : 'border-white/10 bg-white/5 text-stone-400 hover:border-[#D4AF37]/40'
+                }`}
+              >
+                <MapPin className="h-2.5 w-2.5" />
+                {coords ? 'GPS' : 'Set GPS'}
+              </button>
             )}
           </div>
         </Link>
@@ -160,8 +190,17 @@ export default function Navbar() {
                 title="Open profile, past orders & settings"
                 className="group flex items-center gap-2 rounded-full border border-[#D4AF37]/35 bg-[#141418] py-1 pl-1 pr-3 text-xs text-[#F5F2EB] transition hover:border-[#D4AF37] hover:bg-[#D4AF37]/10"
               >
-                <span className="relative flex h-7 w-7 items-center justify-center rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 font-serif text-[11px] font-bold text-[#D4AF37] transition group-hover:bg-[#D4AF37] group-hover:text-black">
-                  {getUserInitials(user.name)}
+                <span className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 font-serif text-[11px] font-bold text-[#D4AF37] transition group-hover:bg-[#D4AF37] group-hover:text-black">
+                  {user.avatarUrl && !avatarFailed ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.name}
+                      onError={() => setAvatarFailed(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    getUserInitials(user.name)
+                  )}
                   {!user.email && (
                     <span
                       title="Link your email in Profile"
@@ -221,9 +260,18 @@ export default function Navbar() {
                 openAccountDrawer('orders');
               }}
               aria-label="Open profile panel"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 font-serif text-xs font-bold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black"
+              className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 font-serif text-xs font-bold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black"
             >
-              {getUserInitials(user.name)}
+              {user.avatarUrl && !avatarFailed ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.name}
+                  onError={() => setAvatarFailed(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                getUserInitials(user.name)
+              )}
               {!user.email && (
                 <span
                   title="Link your email in Profile"

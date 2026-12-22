@@ -2,11 +2,13 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Bell,
+  Camera,
   CheckCircle2,
   KeyRound,
   LogOut,
   Mail,
   MapPin,
+  Navigation,
   Package,
   RefreshCw,
   Settings,
@@ -22,6 +24,8 @@ import { useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useLocation } from '../context/LocationContext.jsx';
+import { compressImageFile } from '../utils/image.js';
 import { isSoundEnabled, playOrderChime, setSoundEnabled } from '../utils/sound.js';
 
 const INPUT_CLASS =
@@ -72,6 +76,7 @@ export default function AccountDrawer() {
     logout,
   } = useAuth();
   const { clearCart } = useCart();
+  const { coords, status: gpsStatus, refreshLocation } = useLocation();
   const navigate = useNavigate();
 
   // Orders tab state
@@ -85,11 +90,14 @@ export default function AccountDrawer() {
     name: '',
     phone: '',
     email: '',
+    avatarUrl: '',
     street: '',
     landmark: '',
     area: '',
     pincode: '',
   });
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg, setProfileMsg] = useState('');
   const [profileError, setProfileError] = useState('');
@@ -110,10 +118,12 @@ export default function AccountDrawer() {
 
   useEffect(() => {
     if (!user) return;
+    setAvatarFailed(false);
     setProfileForm({
       name: user.name || '',
       phone: user.phone || '',
       email: user.email || '',
+      avatarUrl: user.avatarUrl || '',
       street: user.address?.street || '',
       landmark: user.address?.landmark || '',
       area: user.address?.area || '',
@@ -163,6 +173,44 @@ export default function AccountDrawer() {
     }
   }
 
+  async function handleAvatarUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    setProfileError('');
+    setProfileMsg('');
+    try {
+      const optimized = await compressImageFile(file);
+      const fd = new FormData();
+      fd.append('image', optimized);
+      const res = await api.post('/uploads/avatar', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const newUrl = res.data.avatarUrl;
+      setAvatarFailed(false);
+      setProfileForm((f) => ({ ...f, avatarUrl: newUrl }));
+      await updateProfile({ avatarUrl: newUrl });
+      setProfileMsg('Profile picture updated!');
+    } catch (err) {
+      setProfileError(getErrorMessage(err, 'Could not upload profile picture'));
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setProfileError('');
+    setProfileMsg('');
+    try {
+      setProfileForm((f) => ({ ...f, avatarUrl: '' }));
+      await updateProfile({ avatarUrl: '' });
+      setProfileMsg('Profile picture removed.');
+    } catch (err) {
+      setProfileError(getErrorMessage(err, 'Could not remove profile picture'));
+    }
+  }
+
   async function handleSaveProfile(e) {
     e.preventDefault();
     setProfileSaving(true);
@@ -173,6 +221,7 @@ export default function AccountDrawer() {
         name: profileForm.name,
         phone: profileForm.phone,
         email: profileForm.email,
+        avatarUrl: profileForm.avatarUrl,
         address: {
           street: profileForm.street,
           landmark: profileForm.landmark,
@@ -284,8 +333,17 @@ export default function AccountDrawer() {
         <div className="border-b border-white/10 bg-[#141418] px-5 py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/60 bg-gradient-to-br from-[#D4AF37]/25 to-[#D4AF37]/5 font-serif text-base font-bold text-[#D4AF37]">
-                {initials}
+              <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/60 bg-gradient-to-br from-[#D4AF37]/25 to-[#D4AF37]/5 font-serif text-base font-bold text-[#D4AF37]">
+                {user.avatarUrl && !avatarFailed ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    onError={() => setAvatarFailed(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
                 {!user.email && (
                   <span
                     title="No email linked"
@@ -522,11 +580,76 @@ export default function AccountDrawer() {
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
-                  Personal Details
+                  Personal Details &amp; Photo
                 </p>
                 <p className="mt-0.5 text-xs text-stone-400">
-                  Update your name, phone, or Gmail address for real Email OTP login.
+                  Upload your profile picture and update your details or live GPS location.
                 </p>
+              </div>
+
+              {/* Profile Picture Upload Card */}
+              <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-[#17171C] p-3.5">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/10 font-serif text-lg font-bold text-[#D4AF37]">
+                  {profileForm.avatarUrl && !avatarFailed ? (
+                    <img
+                      src={profileForm.avatarUrl}
+                      alt={user.name}
+                      onError={() => setAvatarFailed(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    initials
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p className="text-xs font-semibold text-[#F5F2EB]">Profile Picture</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-3 py-1.5 text-[11px] font-semibold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black">
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>{uploadingAvatar ? 'Uploading...' : 'Upload Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingAvatar}
+                        onChange={handleAvatarUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    {profileForm.avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveAvatar}
+                        className="rounded-full border border-white/15 px-2.5 py-1.5 text-[11px] text-stone-400 hover:border-red-500/40 hover:text-red-300"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Connected Live GPS Location */}
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#17171C] px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#F5F2EB]">
+                    <Navigation className="h-3.5 w-3.5 text-[#D4AF37]" />
+                    Live GPS Location
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-stone-400">
+                    {coords
+                      ? `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)} (Connected)`
+                      : gpsStatus === 'locating'
+                        ? 'Detecting location...'
+                        : 'Not detected yet'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => refreshLocation(user.role === 'shopkeeper')}
+                  className="shrink-0 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1.5 text-[11px] font-semibold text-[#D4AF37] hover:bg-[#D4AF37] hover:text-black"
+                >
+                  Sync GPS
+                </button>
               </div>
 
               {profileError && (

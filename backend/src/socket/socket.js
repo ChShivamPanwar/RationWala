@@ -1,7 +1,60 @@
 import jwt from 'jsonwebtoken';
 import { Server } from 'socket.io';
+import Order from '../models/Order.js';
 import Shop from '../models/Shop.js';
 import User from '../models/User.js';
+import {
+  buildGeoPoint,
+  estimateEtaMinutes,
+  extractLatLng,
+  haversineKm,
+  parseCoords,
+} from '../utils/geo.js';
+
+/**
+ * Persists a delivery partner's live GPS point on their User profile and active Orders,
+ * then broadcasts `order:location` with live distanceKm + ETA to customer, shop, and rider rooms.
+ */
+export async function broadcastRiderLocation(io, riderId, lat, lng) {
+  const now = new Date();
+  await User.updateOne(
+    { _id: riderId },
+    { $set: { location: buildGeoPoint(lat, lng), locationUpdatedAt: now } }
+  );
+
+  const activeOrders = await Order.find({
+    deliveryManId: riderId,
+    status: { $in: ['accepted', 'packed', 'out_for_delivery'] },
+  }).populate('shopId', 'location');
+
+  const updates = [];
+  for (const order of activeOrders) {
+    order.riderLocation = { lat, lng, updatedAt: now };
+    await order.save();
+
+    const dest =
+      parseCoords(order.customerLocation?.lat, order.customerLocation?.lng) ||
+      extractLatLng(order.shopId?.location);
+    const distanceKm = dest ? haversineKm(lat, lng, dest.lat, dest.lng) : null;
+    const etaMinutes = distanceKm !== null ? estimateEtaMinutes(distanceKm) : null;
+
+    const payload = {
+      orderId: order._id.toString(),
+      riderLocation: { lat, lng, updatedAt: now.toISOString() },
+      distanceKm,
+      etaMinutes,
+    };
+    updates.push(payload);
+
+    if (io) {
+      io.to(`user:${order.customerId}`).emit('order:location', payload);
+      io.to(`shop:${order.shopId?._id || order.shopId}`).emit('order:location', payload);
+      io.to(`delivery:${riderId}`).emit('order:location', payload);
+    }
+  }
+
+  return updates;
+}
 
 /**
  * Attaches Socket.io to the HTTP server and authenticates every socket with JWT.
@@ -44,7 +97,6 @@ export function initSocket(httpServer) {
       const shop = await Shop.findOne({ ownerId: user._id });
       if (shop) socket.join(`shop:${shop._id}`);
 
-      // Allows a shopkeeper who just created their shop to join its room immediately
       socket.on('shop:join', async () => {
         const myShop = await Shop.findOne({ ownerId: user._id });
         if (myShop) socket.join(`shop:${myShop._id}`);
@@ -53,6 +105,17 @@ export function initSocket(httpServer) {
 
     if (user.role === 'delivery') {
       socket.join(`delivery:${user._id}`);
+
+      // Continuous real-time GPS updates streamed from delivery rider's device
+      socket.on('rider:location', async (data) => {
+        try {
+          const coords = parseCoords(data?.lat, data?.lng);
+          if (!coords) return;
+          await broadcastRiderLocation(io, user._id, coords.lat, coords.lng);
+        } catch (err) {
+          console.error('Socket rider:location error:', err?.message || err);
+        }
+      });
     }
   });
 

@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import Product from '../models/Product.js';
 import Shop from '../models/Shop.js';
 import { normalizeImageUrl } from '../utils/imageUrl.js';
@@ -146,5 +147,135 @@ export async function deleteProduct(req, res) {
   } catch (error) {
     console.error('Delete product error:', error);
     return res.status(500).json({ message: 'Server error deleting product' });
+  }
+}
+
+function getRowField(normalizedRow, keys) {
+  for (const key of keys) {
+    if (normalizedRow[key] !== undefined && String(normalizedRow[key]).trim() !== '') {
+      return normalizedRow[key];
+    }
+  }
+  return '';
+}
+
+function parseBooleanFlag(raw, defaultValue = true) {
+  if (raw === '' || raw === null || raw === undefined) return defaultValue;
+  const val = String(raw).trim().toLowerCase();
+  if (['false', '0', 'no', 'n', 'out', 'soldout'].includes(val)) return false;
+  if (['true', '1', 'yes', 'y', 'in', 'available'].includes(val)) return true;
+  return defaultValue;
+}
+
+/**
+ * POST /api/products/bulk
+ * Shopkeeper uploads a CSV or Excel (.xlsx/.xls) file to create products in bulk.
+ * Existing individual product management remains unchanged.
+ */
+export async function bulkUploadProducts(req, res) {
+  try {
+    const shop = await Shop.findOne({ ownerId: req.user._id });
+    if (!shop) {
+      return res.status(400).json({ message: 'Create your shop profile before uploading a catalogue' });
+    }
+
+    if (!req.file?.buffer) {
+      return res.status(400).json({ message: 'Please upload a .csv, .xlsx, or .xls catalogue file' });
+    }
+
+    const originalName = (req.file.originalname || '').toLowerCase();
+    if (!/\.(csv|xlsx|xls)$/.test(originalName)) {
+      return res.status(400).json({
+        message: 'Unsupported file type. Upload a CSV (.csv) or Excel (.xlsx, .xls) file.',
+      });
+    }
+
+    const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+    const firstSheetName = workbook.SheetNames[0];
+    if (!firstSheetName) {
+      return res.status(400).json({ message: 'The uploaded file has no sheets or data' });
+    }
+
+    const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheetName], { defval: '' });
+    if (!rawRows.length) {
+      return res.status(400).json({ message: 'No product rows found in the uploaded file' });
+    }
+    if (rawRows.length > 500) {
+      return res.status(400).json({ message: 'Please upload up to 500 products per file' });
+    }
+
+    const validDocs = [];
+    const errors = [];
+
+    rawRows.forEach((rawRow, idx) => {
+      const rowNum = idx + 2; // 1-based + header row
+      const norm = {};
+      for (const [k, v] of Object.entries(rawRow)) {
+        norm[String(k).trim().toLowerCase().replace(/[\s_-]+/g, '')] = v;
+      }
+
+      const name = String(getRowField(norm, ['name', 'product', 'productname', 'item', 'title'])).trim();
+      const rawPrice = getRowField(norm, ['price', 'mrp', 'rate', 'cost']);
+      const unit = String(getRowField(norm, ['unit', 'pack', 'size', 'weight', 'uom']) || '1 pc').trim();
+      const category = String(getRowField(norm, ['category', 'cat', 'section', 'group']) || 'General').trim();
+      const rawStock = getRowField(norm, ['stockqty', 'stock', 'qty', 'quantity', 'limit']);
+      const rawImage = String(getRowField(norm, ['imageurl', 'image', 'photo', 'photourl', 'img'])).trim();
+      const rawInStock = getRowField(norm, ['instock', 'available', 'status']);
+
+      if (!name) {
+        errors.push(`Row ${rowNum}: Missing product name`);
+        return;
+      }
+
+      const price = Number(rawPrice);
+      if (rawPrice === '' || !Number.isFinite(price) || price < 0) {
+        errors.push(`Row ${rowNum} (${name}): Invalid price "${rawPrice}"`);
+        return;
+      }
+
+      let parsedStock = null;
+      if (rawStock !== '') {
+        try {
+          parsedStock = parseStockQty(rawStock);
+        } catch (err) {
+          errors.push(`Row ${rowNum} (${name}): ${err.message}`);
+          return;
+        }
+      }
+
+      const inStockFlag = parsedStock === 0 ? false : parseBooleanFlag(rawInStock, true);
+
+      validDocs.push({
+        shopId: shop._id,
+        name,
+        price,
+        unit,
+        category,
+        stockQty: parsedStock,
+        inStock: inStockFlag,
+        imageUrl: normalizeImageUrl(rawImage),
+      });
+    });
+
+    if (!validDocs.length) {
+      return res.status(400).json({
+        message: 'No valid products found to import',
+        createdCount: 0,
+        skippedCount: errors.length,
+        errors: errors.slice(0, 20),
+      });
+    }
+
+    const created = await Product.insertMany(validDocs);
+    return res.status(201).json({
+      message: `Imported ${created.length} product(s) into your catalogue`,
+      createdCount: created.length,
+      skippedCount: errors.length,
+      errors: errors.slice(0, 20),
+      products: created,
+    });
+  } catch (error) {
+    console.error('Bulk upload products error:', error);
+    return res.status(500).json({ message: 'Server error processing bulk catalogue file' });
   }
 }

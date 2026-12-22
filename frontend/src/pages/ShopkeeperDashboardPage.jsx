@@ -1,6 +1,10 @@
 import {
   CheckCircle2,
+  Crosshair,
+  Download,
+  FileSpreadsheet,
   ImagePlus,
+  MapPin,
   Package,
   Pencil,
   Plus,
@@ -8,12 +12,14 @@ import {
   Store,
   Trash2,
   Truck,
+  Upload,
   UserPlus,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import api, { getErrorMessage } from '../api/client.js';
 import ProductImage from '../components/ProductImage.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useLocation } from '../context/LocationContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
 import { compressImageFile, normalizeImageUrl } from '../utils/image.js';
 import { playOrderChime } from '../utils/sound.js';
@@ -43,6 +49,7 @@ const INPUT_CLASS =
 export default function ShopkeeperDashboardPage() {
   const { user } = useAuth();
   const { socket } = useSocket();
+  const { coords, refreshLocation } = useLocation();
 
   const [shop, setShop] = useState(null);
   const [products, setProducts] = useState([]);
@@ -52,6 +59,10 @@ export default function ShopkeeperDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  // Bulk CSV/Excel catalogue upload state
+  const [bulkUploading, setBulkUploading] = useState(false);
+  const [bulkReport, setBulkReport] = useState(null);
 
   // Create or Edit shop form
   const [editingShop, setEditingShop] = useState(false);
@@ -64,6 +75,10 @@ export default function ShopkeeperDashboardPage() {
     phone: user?.phone || '',
     deliveryFee: 0,
     minOrder: 0,
+    deliveryEnabled: true,
+    deliveryRadiusKm: 10,
+    lat: '',
+    lng: '',
   });
 
   // Add product form
@@ -109,6 +124,10 @@ export default function ShopkeeperDashboardPage() {
         phone: myShop.phone,
         deliveryFee: myShop.deliveryFee || 0,
         minOrder: myShop.minOrder || 0,
+        deliveryEnabled: myShop.deliveryEnabled !== false,
+        deliveryRadiusKm: myShop.deliveryRadiusKm ?? 10,
+        lat: myShop.location?.coordinates?.[1] ?? '',
+        lng: myShop.location?.coordinates?.[0] ?? '',
       });
       setDeliveryMen(shopRes.data.deliveryMen || []);
       setProducts(shopRes.data.products || []);
@@ -159,14 +178,96 @@ export default function ShopkeeperDashboardPage() {
     setTimeout(() => setNotice(''), 3500);
   }
 
+  async function handlePinCurrentGps(autoSaveIfShopExists = false) {
+    setError('');
+    const detected = (await refreshLocation(autoSaveIfShopExists)) || coords;
+    if (!detected) {
+      setError('Could not detect GPS location. Allow browser location access or enter Lat/Lng.');
+      return;
+    }
+    setShopForm((f) => ({
+      ...f,
+      lat: Number(detected.lat.toFixed(6)),
+      lng: Number(detected.lng.toFixed(6)),
+    }));
+    if (autoSaveIfShopExists && shop) {
+      try {
+        const res = await api.patch('/shops/mine', {
+          lat: detected.lat,
+          lng: detected.lng,
+        });
+        setShop(res.data.shop);
+        flashNotice('Shop GPS pin saved! Nearby customers within 10–20 km can now discover you.');
+      } catch (err) {
+        setError(getErrorMessage(err, 'Could not save shop GPS location'));
+      }
+    } else {
+      flashNotice('GPS coordinates filled in! Save your shop to publish the pin.');
+    }
+  }
+
+  function handleDownloadCsvTemplate() {
+    const csv = [
+      'name,price,unit,category,stockQty,imageUrl,inStock',
+      'Amul Taaza Milk,28,500 ml,Dairy,20,,true',
+      'Aashirvaad Atta,240,5 kg,Groceries,15,,true',
+      'Lays Classic Salted,20,52 g,Snacks,30,,true',
+      'Plush Gift Teddy Bear,399,1 pc,Toy & Gifting,5,,true',
+    ].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'rationwala-catalogue-template.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleBulkCatalogueUpload(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setError('');
+    setBulkReport(null);
+    setBulkUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await api.post('/products/bulk', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setBulkReport(res.data);
+      if (Array.isArray(res.data.products) && res.data.products.length > 0) {
+        setProducts((prev) => [...res.data.products, ...prev]);
+      }
+      flashNotice(res.data.message || `Imported ${res.data.createdCount} products!`);
+    } catch (err) {
+      const data = err?.response?.data;
+      if (data?.errors?.length) {
+        setBulkReport(data);
+      }
+      setError(getErrorMessage(err, 'Bulk catalogue upload failed'));
+    } finally {
+      setBulkUploading(false);
+    }
+  }
+
   async function handleCreateShop(e) {
     e.preventDefault();
     setError('');
     try {
+      const resolvedLat = shopForm.lat !== '' ? Number(shopForm.lat) : coords?.lat;
+      const resolvedLng = shopForm.lng !== '' ? Number(shopForm.lng) : coords?.lng;
       await api.post('/shops', {
         ...shopForm,
         deliveryFee: Number(shopForm.deliveryFee) || 0,
         minOrder: Number(shopForm.minOrder) || 0,
+        deliveryEnabled: Boolean(shopForm.deliveryEnabled),
+        deliveryRadiusKm: Math.min(20, Math.max(1, Number(shopForm.deliveryRadiusKm) || 10)),
+        ...(Number.isFinite(resolvedLat) && Number.isFinite(resolvedLng)
+          ? { lat: resolvedLat, lng: resolvedLng }
+          : {}),
       });
       socket?.emit('shop:join');
       await loadDashboard();
@@ -180,11 +281,21 @@ export default function ShopkeeperDashboardPage() {
     e.preventDefault();
     setError('');
     try {
-      const res = await api.patch('/shops/mine', {
+      const payload = {
         ...shopForm,
         deliveryFee: Number(shopForm.deliveryFee) || 0,
         minOrder: Number(shopForm.minOrder) || 0,
-      });
+        deliveryEnabled: Boolean(shopForm.deliveryEnabled),
+        deliveryRadiusKm: Math.min(20, Math.max(1, Number(shopForm.deliveryRadiusKm) || 10)),
+      };
+      if (shopForm.lat !== '' && shopForm.lng !== '') {
+        payload.lat = Number(shopForm.lat);
+        payload.lng = Number(shopForm.lng);
+      } else {
+        delete payload.lat;
+        delete payload.lng;
+      }
+      const res = await api.patch('/shops/mine', payload);
       setShop(res.data.shop);
       setEditingShop(false);
       flashNotice('Shop details updated!');
@@ -201,6 +312,30 @@ export default function ShopkeeperDashboardPage() {
       flashNotice(res.data.shop.isOpen ? 'Shop is now OPEN' : 'Shop is now CLOSED');
     } catch (err) {
       setError(getErrorMessage(err, 'Could not update shop status'));
+    }
+  }
+
+  async function handleUpdateDeliverySettings(updates) {
+    setError('');
+    try {
+      const res = await api.patch('/shops/mine', updates);
+      setShop(res.data.shop);
+      setShopForm((f) => ({
+        ...f,
+        deliveryEnabled: res.data.shop.deliveryEnabled !== false,
+        deliveryRadiusKm: res.data.shop.deliveryRadiusKm ?? 10,
+      }));
+      if (updates.deliveryEnabled !== undefined) {
+        flashNotice(
+          res.data.shop.deliveryEnabled
+            ? `Home delivery enabled (up to ${res.data.shop.deliveryRadiusKm} km)`
+            : 'Home delivery paused — customers cannot place delivery orders'
+        );
+      } else if (updates.deliveryRadiusKm !== undefined) {
+        flashNotice(`Delivery range updated to ${res.data.shop.deliveryRadiusKm} km`);
+      }
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not update delivery settings'));
     }
   }
 
@@ -506,6 +641,68 @@ export default function ShopkeeperDashboardPage() {
             </div>
           </div>
 
+          <div className="rounded-2xl border border-[#D4AF37]/25 bg-[#121216] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-[#F5F2EB]">
+                <MapPin className="h-3.5 w-3.5 text-[#D4AF37]" />
+                Shop GPS Pin (for 10–20 km nearby discovery)
+              </p>
+              <button
+                type="button"
+                onClick={() => handlePinCurrentGps(false)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-3 py-1 text-[11px] font-semibold text-[#D4AF37] hover:bg-[#D4AF37] hover:text-black"
+              >
+                <Crosshair className="h-3 w-3" />
+                Use My Current GPS
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <input
+                type="number"
+                step="any"
+                placeholder="Latitude (e.g. 28.9845)"
+                value={shopForm.lat}
+                onChange={(e) => setShopForm((f) => ({ ...f, lat: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+              <input
+                type="number"
+                step="any"
+                placeholder="Longitude (e.g. 77.7064)"
+                value={shopForm.lng}
+                onChange={(e) => setShopForm((f) => ({ ...f, lng: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-2.5">
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-200">
+                <input
+                  type="checkbox"
+                  checked={shopForm.deliveryEnabled}
+                  onChange={(e) =>
+                    setShopForm((f) => ({ ...f, deliveryEnabled: e.target.checked }))
+                  }
+                  className="h-4 w-4 accent-[#D4AF37]"
+                />
+                Offer Home Delivery
+              </label>
+              <div className="flex items-center gap-2 text-xs text-stone-300">
+                <span>Max Range (1–20 km):</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  disabled={!shopForm.deliveryEnabled}
+                  value={shopForm.deliveryRadiusKm}
+                  onChange={(e) =>
+                    setShopForm((f) => ({ ...f, deliveryRadiusKm: e.target.value }))
+                  }
+                  className="w-20 rounded-xl border border-white/10 bg-[#1A1A1F] px-2.5 py-1.5 text-center text-xs text-[#F5F2EB] focus:border-[#D4AF37] focus:outline-none disabled:opacity-40"
+                />
+              </div>
+            </div>
+          </div>
+
           <button
             type="submit"
             className="w-full rounded-full bg-[#D4AF37] py-3 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158]"
@@ -552,6 +749,18 @@ export default function ShopkeeperDashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => handlePinCurrentGps(true)}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition ${
+                shop.location?.coordinates?.length === 2
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                  : 'border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+              }`}
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+              {shop.location?.coordinates?.length === 2 ? 'Update GPS Pin' : 'Pin Shop GPS'}
+            </button>
+            <button
+              type="button"
               onClick={() => setEditingShop((e) => !e)}
               className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3 py-2 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]/50"
             >
@@ -577,6 +786,48 @@ export default function ShopkeeperDashboardPage() {
             >
               {shop.isOpen ? 'Shop OPEN' : 'Shop CLOSED'}
             </button>
+          </div>
+        </div>
+
+        {/* Shopkeeper Delivery Range & Deliver / Not Deliver Controls */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0A0A0B]/70 px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Truck className="h-4 w-4 text-[#D4AF37]" />
+            <span className="font-semibold text-[#F5F2EB]">Delivery Service:</span>
+            <button
+              type="button"
+              onClick={() =>
+                handleUpdateDeliverySettings({
+                  deliveryEnabled: shop.deliveryEnabled === false,
+                })
+              }
+              className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wider transition ${
+                shop.deliveryEnabled !== false
+                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'border-red-500/40 bg-red-500/15 text-red-300 hover:bg-red-500/25'
+              }`}
+            >
+              {shop.deliveryEnabled !== false ? 'Delivering: ON' : 'Not Delivering (OFF)'}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-stone-400">Deliver within:</span>
+            {[2, 5, 10, 15, 20].map((km) => (
+              <button
+                key={km}
+                type="button"
+                disabled={shop.deliveryEnabled === false}
+                onClick={() => handleUpdateDeliverySettings({ deliveryRadiusKm: km })}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                  (shop.deliveryRadiusKm ?? 10) === km && shop.deliveryEnabled !== false
+                    ? 'bg-[#D4AF37] text-black'
+                    : 'border border-white/15 bg-[#18181D] text-stone-300 hover:border-[#D4AF37]/50'
+                }`}
+              >
+                {km} km
+              </button>
+            ))}
           </div>
         </div>
 
@@ -651,7 +902,7 @@ export default function ShopkeeperDashboardPage() {
                 className={INPUT_CLASS}
               />
             </div>
-            <div className="sm:col-span-9">
+            <div className="sm:col-span-6">
               <label className="mb-1 block text-[11px] text-stone-400">Address</label>
               <input
                 type="text"
@@ -661,10 +912,68 @@ export default function ShopkeeperDashboardPage() {
                 className={INPUT_CLASS}
               />
             </div>
-            <div className="flex items-end sm:col-span-3">
+            <div className="sm:col-span-3">
+              <label className="mb-1 block text-[11px] text-stone-400">Shop Latitude</label>
+              <input
+                type="number"
+                step="any"
+                placeholder="28.9845"
+                value={shopForm.lat}
+                onChange={(e) => setShopForm((f) => ({ ...f, lat: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="mb-1 block text-[11px] text-stone-400">Shop Longitude</label>
+              <input
+                type="number"
+                step="any"
+                placeholder="77.7064"
+                value={shopForm.lng}
+                onChange={(e) => setShopForm((f) => ({ ...f, lng: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] text-stone-400">
+                Delivery Range (1–20 km)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={shopForm.deliveryRadiusKm}
+                onChange={(e) =>
+                  setShopForm((f) => ({ ...f, deliveryRadiusKm: e.target.value }))
+                }
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="flex items-end pb-2 sm:col-span-8">
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-200">
+                <input
+                  type="checkbox"
+                  checked={shopForm.deliveryEnabled}
+                  onChange={(e) =>
+                    setShopForm((f) => ({ ...f, deliveryEnabled: e.target.checked }))
+                  }
+                  className="h-4 w-4 accent-[#D4AF37]"
+                />
+                Allow home delivery orders within this range
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-12">
+              <button
+                type="button"
+                onClick={() => handlePinCurrentGps(false)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3.5 py-2 text-xs font-semibold text-[#D4AF37] hover:bg-[#D4AF37] hover:text-black"
+              >
+                <Crosshair className="h-3.5 w-3.5" />
+                Fill My Current GPS
+              </button>
               <button
                 type="submit"
-                className="w-full rounded-xl bg-[#D4AF37] py-2.5 text-xs font-bold uppercase tracking-wider text-black hover:bg-[#E5C158]"
+                className="rounded-xl bg-[#D4AF37] px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-black hover:bg-[#E5C158]"
               >
                 Save Shop
               </button>
@@ -875,6 +1184,62 @@ export default function ShopkeeperDashboardPage() {
       {/* TAB 2: PRODUCTS */}
       {activeTab === 'products' && (
         <section className="space-y-5">
+          {/* Bulk Catalogue Upload (CSV / Excel) */}
+          <div className="rounded-2xl border border-[#D4AF37]/30 bg-gradient-to-br from-[#17171D] to-[#121216] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#D4AF37]">
+                  <FileSpreadsheet className="h-4 w-4" />
+                  Bulk Catalogue Upload (CSV / Excel)
+                </p>
+                <p className="mt-1 text-xs text-stone-400">
+                  Upload a <code>.csv</code>, <code>.xlsx</code>, or <code>.xls</code> sheet with
+                  columns <code>name, price, unit, category, stockQty, imageUrl, inStock</code> to
+                  import up to 500 items at once. Individual item management below stays active.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadCsvTemplate}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3.5 py-2 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]/50 hover:text-[#D4AF37]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Sample CSV
+                </button>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158]">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{bulkUploading ? 'Importing...' : 'Upload CSV / Excel'}</span>
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                    disabled={bulkUploading}
+                    onChange={handleBulkCatalogueUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {bulkReport && (
+              <div className="mt-3 rounded-xl border border-white/10 bg-[#0A0A0B]/70 p-3 text-xs">
+                <p className="font-semibold text-[#F5F2EB]">
+                  Imported:{' '}
+                  <span className="text-emerald-400">{bulkReport.createdCount || 0}</span> •
+                  Skipped:{' '}
+                  <span className="text-amber-300">{bulkReport.skippedCount || 0}</span>
+                </p>
+                {Array.isArray(bulkReport.errors) && bulkReport.errors.length > 0 && (
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-red-300">
+                    {bulkReport.errors.map((msg, i) => (
+                      <li key={i}>{msg}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+
           <form
             onSubmit={handleAddProduct}
             className="grid gap-3 rounded-2xl border border-white/10 bg-[#141417] p-4 sm:grid-cols-12 sm:p-5"

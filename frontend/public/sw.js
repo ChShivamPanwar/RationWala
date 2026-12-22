@@ -1,5 +1,5 @@
-const CACHE_NAME = 'rationwala-shell-v1';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/favicon.svg'];
+const CACHE_NAME = 'rationwala-shell-v2';
+const APP_SHELL = ['/', '/manifest.webmanifest', '/logo.png', '/favicon.png', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

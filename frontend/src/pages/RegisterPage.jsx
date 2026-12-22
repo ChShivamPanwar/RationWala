@@ -38,10 +38,23 @@ export default function RegisterPage() {
 
   return (
     <div className="mx-auto mt-8 max-w-md rounded-3xl border border-white/10 bg-[#141417] p-6 shadow-2xl animate-fade-up sm:p-7">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
-        Join RationWala
-      </p>
-      <h1 className="mt-2 font-serif text-3xl font-semibold text-[#F5F2EB]">
+      <div className="mb-4 flex items-center gap-3">
+        <img
+          src="/logo.png"
+          alt="RationWala"
+          className="h-12 w-12 rounded-full object-cover shadow-lg ring-1 ring-[#D4AF37]/40"
+        />
+        <div>
+          <p className="font-serif text-lg font-bold leading-none">
+            <span className="text-[#F5F2EB]">Ration</span>
+            <span className="text-[#F58220]">Wala</span>
+          </p>
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            Join RationWala
+          </p>
+        </div>
+      </div>
+      <h1 className="font-serif text-3xl font-semibold text-[#F5F2EB]">
         Create your account
       </h1>
       <p className="mt-1 text-sm text-stone-400">

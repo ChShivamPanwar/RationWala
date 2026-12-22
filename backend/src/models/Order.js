@@ -93,6 +93,17 @@ const orderSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    // Customer destination GPS pin captured at checkout for live ETA map
+    customerLocation: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+    },
+    // Real-time delivery rider coordinates streamed via Socket.io / REST
+    riderLocation: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+      updatedAt: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );

@@ -344,3 +344,44 @@ flowchart LR
 
 ### Scaling Path for Future Growth (When Traffic Hits 10,000+ Users)
 1. **Database Indexes** *(Already started on `Shop.pincode`)* → **CDN/Cloudinary** *(Already wired)* → **Redis Cache** (cache `GET /api/shops?pincode=...` & invalidate on shop toggle) → **Vertical Scaling** (more CPU/RAM) → **Load Balancer + Horizontal Scaling** (multiple stateless Node servers sharing Socket.io via `@socket.io/redis-adapter`).
+
+
+---
+
+## 15. Phase 6 (V2 Upgrade): Hyperlocal 10–20 km Discovery, Live Map & ETA, RBAC, Avatars & Bulk CSV/Excel
+
+> **Simple Mental Model:** Every feature in V2 follows the exact same MERN rule: **Model stores the data → Controller enforces the rule → Socket/REST sends it live → React renders it cleanly.**
+
+### 15.1 What Was Built & Where Each File Lives
+
+| Feature | Backend Files | Frontend Files | How It Works (Simple Explanation) |
+| :--- | :--- | :--- | :--- |
+| **Hyperlocal 10–20 km Shop Discovery** | `backend/src/utils/geo.js`, `models/Shop.js`, `controllers/shopController.js` | `context/LocationContext.jsx`, `pages/HomePage.jsx` | Shops store a GeoJSON pin (`[lng, lat]`) with a `2dsphere` index. When a customer opens Home, `LocationContext` reads browser GPS and queries `GET /api/shops?lat=...&lng=...&radiusKm=10..20`. The server computes exact Haversine distance (`distanceKm`) and hides shops farther than the selected 10–20 km radius. |
+| **Auto Location Integration (All 3 Roles)** | `models/User.js`, `controllers/authController.js` (`PATCH /api/auth/location`), `socket/socket.js` | `context/LocationContext.jsx`, `components/Navbar.jsx`, `pages/CartPage.jsx`, `pages/ShopkeeperDashboardPage.jsx` | Customers, Shopkeepers, and Delivery Riders automatically sync their GPS coordinates to MongoDB. Delivery riders continuously stream live coordinates via `navigator.geolocation.watchPosition` + Socket.io (`rider:location`). |
+| **Live Delivery Tracking Map + ETA** | `models/Order.js`, `socket/socket.js` (`broadcastRiderLocation`), `controllers/orderController.js` | `components/LiveTrackingMap.jsx`, `pages/CustomerOrdersPage.jsx`, `pages/DeliveryDashboardPage.jsx` | Uses **Leaflet** (free OpenStreetMap tiles, ₹0 API cost) to plot 3 pins: **Shop**, **Rider Live**, and **Customer Drop**. Whenever the rider moves, Socket.io pushes `order:location` with updated `distanceKm` and estimated arrival time (`etaMinutes`). |
+| **User Profile Picture & Account Panel** | `routes/uploadRoutes.js` (`POST /api/uploads/avatar`), `models/User.js` (`avatarUrl`), `controllers/authController.js` | `components/AccountDrawer.jsx`, `components/Navbar.jsx` | Any logged-in user can upload a profile photo (compressed in browser → Cloudinary `rationwala/avatars` or local `/uploads/` fallback). The photo immediately shows inside the circular Profile Logo in `Navbar` and the slide-over `AccountDrawer` (alongside Past Orders, Profile, OTP-only Password Reset, and Delete Account). |
+| **Shop Categories & Search** | `controllers/shopController.js` (`?q=...` global search) | `pages/HomePage.jsx`, `pages/ShopPage.jsx` | Home has a global shop search bar matching shop name, category, area, address, and pincode. Inside each shop, products are organized into **grouped category sections** with category count pills + an instant in-shop product search bar. |
+| **Role-Based Shopkeeper Isolation (RBAC)** | `middleware/authMiddleware.js` (`optionalProtect`), `controllers/shopController.js` | `App.jsx` (`CustomerOrGuestOnly`), `components/Navbar.jsx` | Enforced on **both** frontend and backend: shopkeeper accounts are redirected directly to `/shopkeeper`, `GET /api/shops` only ever returns their own shop, and `GET /api/shops/:otherShopId` returns `403 Forbidden`. |
+| **Bulk Catalogue Upload (CSV / Excel)** | `routes/productRoutes.js`, `controllers/productController.js` (`POST /api/products/bulk`, `xlsx`) | `pages/ShopkeeperDashboardPage.jsx` | Shopkeepers can download a sample CSV template and upload `.csv`, `.xlsx`, or `.xls` sheets (up to 500 items at once). Rows are validated individually, valid products are inserted with `Product.insertMany`, and skipped rows return clear row-level error messages while single-item add/edit/delete remains intact. |
+
+### 15.2 V2 Live Tracking & Hyperlocal Data Flowchart
+
+```mermaid
+flowchart LR
+    GPS["Browser Geolocation (Customer / Shopkeeper / Rider)"] --> LocCtx["LocationContext.jsx"]
+    LocCtx -->|"GET /api/shops?lat&lng&radiusKm=10..20"| ShopAPI["shopController.js (Haversine Filter)"]
+    LocCtx -->|"PATCH /api/auth/location"| AuthAPI["authController.js"]
+    LocCtx -->|"Rider watchPosition -> Socket rider:location"| SocketSrv["socket.js (broadcastRiderLocation)"]
+    SocketSrv -->|"Saves riderLocation + calculates ETA"| Mongo["MongoDB Atlas (User, Shop, Order)"]
+    SocketSrv -->|"Emits order:location (lat, lng, etaMinutes)"| MapUI["LiveTrackingMap.jsx (Leaflet OpenStreetMap)"]
+```
+
+### 15.3 New V2 API Endpoints Reference
+- `PATCH /api/auth/location` — Syncs `{ lat, lng, syncShop? }` for any logged-in role; broadcasts live rider ETA for active deliveries.
+- `POST /api/uploads/avatar` — Uploads compressed profile picture for any logged-in user (`multipart/form-data`, field `image`).
+- `GET /api/shops?q=&lat=&lng=&radiusKm=15` — Global shop search + 10–20 km Haversine filter (returns `distanceKm` & `etaMinutes`; strictly scoped to owner when called by a shopkeeper).
+- `POST /api/products/bulk` — Imports `.csv`, `.xlsx`, or `.xls` product catalogue in bulk (`multipart/form-data`, field `file`, shopkeeper only).
+- **Shopkeeper Delivery Range & Deliver ON/OFF (`Shop.deliveryEnabled`, `Shop.deliveryRadiusKm`)**:
+  - Every shopkeeper chooses whether to offer home delivery (`Delivering: ON` / `Not Delivering (OFF)`) and sets their exact max delivery range (`1–20 km`, quick presets `2 / 5 / 10 / 15 / 20 km`).
+  - `GET /api/shops` annotates each nearby shop with `withinDeliveryRange` (and supports `?deliverableOnly=true`).
+  - `ShopPage.jsx` disables adding items with clear `No Delivery` / `Out of Range` badges, and `POST /api/orders` strictly enforces both rules on the server so out-of-range orders can never bypass the UI.
