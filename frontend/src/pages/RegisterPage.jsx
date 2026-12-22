@@ -4,6 +4,9 @@ import { getErrorMessage } from '../api/client.js';
 import { getHomePathForRole } from '../components/ProtectedRoute.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
+const INPUT_CLASS =
+  'w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none';
+
 export default function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -11,6 +14,7 @@ export default function RegisterPage() {
   const [form, setForm] = useState({
     name: '',
     phone: '',
+    email: '',
     password: '',
     role: 'customer',
   });
@@ -33,7 +37,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto mt-10 max-w-md rounded-3xl border border-white/10 bg-[#141417] p-7 shadow-2xl animate-fade-up">
+    <div className="mx-auto mt-8 max-w-md rounded-3xl border border-white/10 bg-[#141417] p-6 shadow-2xl animate-fade-up sm:p-7">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
         Join RationWala
       </p>
@@ -78,19 +82,21 @@ export default function RegisterPage() {
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-stone-300">Full Name</label>
+          <label className="mb-1.5 block text-xs font-medium text-stone-300">Full Name *</label>
           <input
             type="text"
             required
             placeholder="e.g. Priya Sharma"
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            className="w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none"
+            className={INPUT_CLASS}
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-stone-300">Phone Number</label>
+          <label className="mb-1.5 block text-xs font-medium text-stone-300">
+            Phone Number *
+          </label>
           <input
             type="tel"
             required
@@ -98,12 +104,26 @@ export default function RegisterPage() {
             placeholder="10-digit mobile number"
             value={form.phone}
             onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-            className="w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none"
+            className={INPUT_CLASS}
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-stone-300">Password</label>
+          <label className="mb-1.5 block text-xs font-medium text-stone-300">
+            Email Address * <span className="text-stone-500">(for login OTP)</span>
+          </label>
+          <input
+            type="email"
+            required
+            placeholder="you@gmail.com"
+            value={form.email}
+            onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+            className={INPUT_CLASS}
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-stone-300">Password *</label>
           <input
             type="password"
             required
@@ -111,7 +131,7 @@ export default function RegisterPage() {
             placeholder="At least 6 characters"
             value={form.password}
             onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-            className="w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none"
+            className={INPUT_CLASS}
           />
         </div>
 

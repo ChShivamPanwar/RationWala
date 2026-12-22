@@ -1,4 +1,4 @@
-import { KeyRound, Smartphone } from 'lucide-react';
+import { KeyRound, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '../api/client.js';
@@ -13,6 +13,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   const [mode, setMode] = useState('otp'); // 'otp' | 'password'
+  const [identifier, setIdentifier] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
@@ -28,13 +29,9 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      const data = await requestOtp(phone);
+      const data = await requestOtp(identifier);
       setOtpSent(true);
-      setOtpNotice(
-        data.demoOtp
-          ? `Demo OTP mode (no paid SMS key configured): use ${data.demoOtp}`
-          : data.message
-      );
+      setOtpNotice(`${data.message}. Check your inbox (and spam folder).`);
     } catch (err) {
       setError(getErrorMessage(err, 'Could not send OTP'));
     } finally {
@@ -48,7 +45,7 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      const loggedInUser = await verifyOtp(phone, otp);
+      const loggedInUser = await verifyOtp(identifier, otp);
       navigate(getHomePathForRole(loggedInUser.role), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Invalid OTP'));
@@ -79,7 +76,7 @@ export default function LoginPage() {
       </p>
       <h1 className="mt-2 font-serif text-3xl font-semibold text-[#F5F2EB]">Welcome back</h1>
       <p className="mt-1 text-sm text-stone-400">
-        Sign in with a 6-digit OTP on your registered mobile number or use your password.
+        Sign in with a real 6-digit OTP sent to your registered email, or use your password.
       </p>
 
       {/* Mode Switcher */}
@@ -94,8 +91,8 @@ export default function LoginPage() {
             mode === 'otp' ? 'bg-[#D4AF37] text-black' : 'text-stone-400 hover:text-white'
           }`}
         >
-          <Smartphone className="h-3.5 w-3.5" />
-          Phone OTP
+          <Mail className="h-3.5 w-3.5" />
+          Email OTP
         </button>
         <button
           type="button"
@@ -128,15 +125,14 @@ export default function LoginPage() {
           <form onSubmit={handleSendOtp} className="mt-5 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-stone-300">
-                Registered Phone Number
+                Registered Phone Number or Email
               </label>
               <input
-                type="tel"
+                type="text"
                 required
-                maxLength={10}
-                placeholder="10-digit mobile number"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                placeholder="10-digit phone or you@gmail.com"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
                 className={INPUT_CLASS}
               />
             </div>
@@ -153,7 +149,7 @@ export default function LoginPage() {
           <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-stone-300">
-                6-Digit OTP sent to {phone}
+                6-Digit OTP for {identifier}
               </label>
               <input
                 type="text"
@@ -184,7 +180,7 @@ export default function LoginPage() {
                 }}
                 className="hover:text-[#D4AF37]"
               >
-                Change number
+                Change phone/email
               </button>
               <button
                 type="button"

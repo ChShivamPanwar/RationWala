@@ -14,6 +14,12 @@ const userSchema = new mongoose.Schema(
       trim: true,
       match: [/^[0-9]{10}$/, 'Phone number must be 10 digits'],
     },
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Enter a valid email address'],
+    },
     passwordHash: {
       type: String,
       required: [true, 'Password hash is required'],

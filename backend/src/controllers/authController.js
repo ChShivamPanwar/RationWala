@@ -2,7 +2,16 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import Shop from '../models/Shop.js';
 import User from '../models/User.js';
-import { sendOtpSms } from '../utils/sms.js';
+import { isEmailConfigured, maskEmail, sendOtpEmail } from '../utils/mailer.js';
+
+function findUserByIdentifier(rawIdentifier) {
+  const value = String(rawIdentifier || '').trim();
+  if (!value) return null;
+  if (value.includes('@')) {
+    return User.findOne({ email: value.toLowerCase() });
+  }
+  return User.findOne({ phone: value });
+}
 
 function signToken(user) {
   if (!process.env.JWT_SECRET) {
@@ -21,7 +30,7 @@ function signToken(user) {
  */
 export async function register(req, res) {
   try {
-    const { name, phone, password, role = 'customer' } = req.body;
+    const { name, phone, email, password, role = 'customer' } = req.body;
 
     if (!name || !phone || !password) {
       return res.status(400).json({ message: 'Name, phone, and password are required' });
@@ -36,15 +45,25 @@ export async function register(req, res) {
       return res.status(400).json({ message: 'Role must be customer or shopkeeper' });
     }
 
-    const existing = await User.findOne({ phone: String(phone).trim() });
-    if (existing) {
+    const cleanPhone = String(phone).trim();
+    const existingPhone = await User.findOne({ phone: cleanPhone });
+    if (existingPhone) {
       return res.status(400).json({ message: 'An account with this phone number already exists' });
+    }
+
+    const cleanEmail = email ? String(email).trim().toLowerCase() : undefined;
+    if (cleanEmail) {
+      const existingEmail = await User.findOne({ email: cleanEmail });
+      if (existingEmail) {
+        return res.status(400).json({ message: 'An account with this email already exists' });
+      }
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await User.create({
       name,
-      phone: String(phone).trim(),
+      phone: cleanPhone,
+      ...(cleanEmail ? { email: cleanEmail } : {}),
       passwordHash,
       role,
     });
@@ -163,20 +182,59 @@ export async function toggleAvailability(req, res) {
 }
 
 /**
+ * PATCH /api/auth/email
+ * Allows an existing logged-in user to link/update their email for real Email OTP login.
+ */
+export async function updateEmail(req, res) {
+  try {
+    const cleanEmail = String(req.body.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ message: 'Enter a valid email address' });
+    }
+
+    const taken = await User.findOne({ email: cleanEmail, _id: { $ne: req.user._id } });
+    if (taken) {
+      return res.status(400).json({ message: 'This email is already linked to another account' });
+    }
+
+    req.user.email = cleanEmail;
+    await req.user.save();
+    return res.json({ user: req.user });
+  } catch (error) {
+    console.error('Update email error:', error);
+    return res.status(500).json({ message: 'Server error updating email' });
+  }
+}
+
+/**
  * POST /api/auth/request-otp
- * Generates a 6-digit login OTP (valid 5 mins) for a registered phone number.
+ * Generates a 6-digit login OTP (valid 5 mins) and emails it to the user's registered email.
+ * Never returns any OTP in the HTTP response.
  */
 export async function requestLoginOtp(req, res) {
   try {
-    const phone = String(req.body.phone || '').trim();
-    if (!/^[0-9]{10}$/.test(phone)) {
-      return res.status(400).json({ message: 'Enter a valid 10-digit registered phone number' });
+    const identifier = String(req.body.identifier || req.body.phone || req.body.email || '').trim();
+    if (!identifier) {
+      return res.status(400).json({ message: 'Enter your registered phone number or email' });
     }
 
-    const user = await User.findOne({ phone });
+    if (!isEmailConfigured()) {
+      return res.status(503).json({
+        message: 'Email OTP is not configured on the server yet. Please sign in with Password.',
+      });
+    }
+
+    const user = await findUserByIdentifier(identifier);
     if (!user) {
       return res.status(404).json({
-        message: 'No account found with this phone number. Please sign up first.',
+        message: 'No account found for this phone number or email. Please sign up first.',
+      });
+    }
+
+    if (!user.email) {
+      return res.status(400).json({
+        message:
+          'No email is linked to this phone number yet. Sign in with Password first and link your email.',
       });
     }
 
@@ -185,35 +243,34 @@ export async function requestLoginOtp(req, res) {
     user.loginOtpExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
     await user.save();
 
-    const smsResult = await sendOtpSms(phone, otp);
+    await sendOtpEmail(user.email, otp, user.name);
+    const maskedEmail = maskEmail(user.email);
+
     return res.json({
-      message:
-        smsResult.channel === 'sms'
-          ? 'OTP sent to your registered phone number'
-          : 'OTP generated (SMS gateway not configured — using demo OTP)',
-      channel: smsResult.channel,
-      ...(smsResult.demoOtp ? { demoOtp: smsResult.demoOtp } : {}),
+      message: `6-digit OTP sent to ${maskedEmail}`,
+      maskedEmail,
     });
   } catch (error) {
     console.error('Request OTP error:', error);
-    return res.status(500).json({ message: 'Could not send login OTP' });
+    const status = error.statusCode || 500;
+    return res.status(status).json({ message: error.message || 'Could not send login OTP email' });
   }
 }
 
 /**
  * POST /api/auth/verify-otp
- * Verifies the 6-digit phone OTP and returns a signed JWT + user profile.
+ * Verifies the 6-digit Email OTP and returns a signed JWT + user profile.
  */
 export async function verifyLoginOtp(req, res) {
   try {
-    const phone = String(req.body.phone || '').trim();
+    const identifier = String(req.body.identifier || req.body.phone || req.body.email || '').trim();
     const otp = String(req.body.otp || '').trim();
 
-    if (!phone || !otp) {
-      return res.status(400).json({ message: 'Phone number and 6-digit OTP are required' });
+    if (!identifier || !otp) {
+      return res.status(400).json({ message: 'Phone/email and 6-digit OTP are required' });
     }
 
-    const user = await User.findOne({ phone });
+    const user = await findUserByIdentifier(identifier);
     if (!user || !user.loginOtpHash || !user.loginOtpExpiresAt) {
       return res.status(400).json({ message: 'No active OTP found. Request a new OTP.' });
     }

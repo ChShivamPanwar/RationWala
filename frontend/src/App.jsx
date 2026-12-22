@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import CartDrawer from './components/CartDrawer.jsx';
+import EmailLinkBanner from './components/EmailLinkBanner.jsx';
 import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
@@ -31,6 +32,7 @@ export default function App() {
               <CartDrawer />
 
               <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+                <EmailLinkBanner />
                 <Routes>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/shops/:shopId" element={<ShopPage />} />

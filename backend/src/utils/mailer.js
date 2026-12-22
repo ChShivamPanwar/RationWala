@@ -1,0 +1,51 @@
+import nodemailer from 'nodemailer';
+
+export function isEmailConfigured() {
+  return Boolean(process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim());
+}
+
+export function maskEmail(email) {
+  const [local = '', domain = ''] = String(email).split('@');
+  if (!domain) return '***';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+}
+
+/**
+ * Sends a real 6-digit login OTP to the user's registered email via Gmail SMTP.
+ */
+export async function sendOtpEmail(toEmail, otp, userName = 'Customer') {
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS?.trim();
+
+  if (!user || !pass) {
+    const err = new Error(
+      'Email OTP service is not configured yet. Please sign in with Password or add SMTP_USER & SMTP_PASS.'
+    );
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: { user, pass },
+  });
+
+  await transporter.sendMail({
+    from: `"RationWala" <${user}>`,
+    to: toEmail,
+    subject: `${otp} is your RationWala login OTP`,
+    text: `Hi ${userName},\n\nYour RationWala login OTP is ${otp}. It expires in 5 minutes.\n\nIf you did not request this, please ignore this email.`,
+    html: `
+      <div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0A0A0B;color:#F5F2EB;border-radius:16px;border:1px solid #2A2A32;">
+        <p style="margin:0;color:#D4AF37;font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:700;">RationWala</p>
+        <h2 style="margin:12px 0 8px;font-size:20px;color:#F5F2EB;">Your Login Verification Code</h2>
+        <p style="margin:0 0 20px;color:#9E9A90;font-size:14px;">Hi ${userName}, enter this 6-digit OTP to sign in to your account:</p>
+        <div style="background:#141417;border:1px solid #D4AF37;border-radius:12px;padding:16px;text-align:center;font-size:32px;font-weight:700;letter-spacing:8px;color:#D4AF37;">
+          ${otp}
+        </div>
+        <p style="margin:18px 0 0;color:#9E9A90;font-size:12px;">This code expires in 5 minutes. Never share your OTP with anyone.</p>
+      </div>
+    `,
+  });
+}

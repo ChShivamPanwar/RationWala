@@ -31,14 +31,20 @@ export function AuthProvider({ children }) {
     return res.data.user;
   }
 
-  async function requestOtp(phone) {
-    const res = await api.post('/auth/request-otp', { phone });
+  async function requestOtp(identifier) {
+    const res = await api.post('/auth/request-otp', { identifier });
     return res.data;
   }
 
-  async function verifyOtp(phone, otp) {
-    const res = await api.post('/auth/verify-otp', { phone, otp });
+  async function verifyOtp(identifier, otp) {
+    const res = await api.post('/auth/verify-otp', { identifier, otp });
     localStorage.setItem(TOKEN_KEY, res.data.token);
+    setUser(res.data.user);
+    return res.data.user;
+  }
+
+  async function updateEmail(email) {
+    const res = await api.patch('/auth/email', { email });
     setUser(res.data.user);
     return res.data.user;
   }
@@ -57,7 +63,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, requestOtp, verifyOtp, register, logout }}
+      value={{ user, loading, login, requestOtp, verifyOtp, updateEmail, register, logout }}
     >
       {children}
     </AuthContext.Provider>
