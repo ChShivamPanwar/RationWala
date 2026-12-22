@@ -16,7 +16,7 @@ export function maskEmail(email) {
  */
 export async function sendOtpEmail(toEmail, otp, userName = 'Customer') {
   const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS?.trim();
+  const pass = process.env.SMTP_PASS?.replace(/\s+/g, '');
 
   if (!user || !pass) {
     const err = new Error(
@@ -27,7 +27,12 @@ export async function sendOtpEmail(toEmail, otp, userName = 'Customer') {
   }
 
   const transporter = nodemailer.createTransport({
-    service: 'gmail',
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: { user, pass },
   });
 

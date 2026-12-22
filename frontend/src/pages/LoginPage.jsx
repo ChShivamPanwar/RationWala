@@ -8,12 +8,14 @@ import { useAuth } from '../context/AuthContext.jsx';
 const INPUT_CLASS =
   'w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function LoginPage() {
   const { login, requestOtp, verifyOtp } = useAuth();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState('otp'); // 'otp' | 'password'
-  const [identifier, setIdentifier] = useState('');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
@@ -26,10 +28,16 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setOtpNotice('');
-    setSubmitting(true);
 
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      setError('Enter a valid email address (phone numbers are not accepted for Email OTP).');
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      const data = await requestOtp(identifier);
+      const data = await requestOtp(cleanEmail);
       setOtpSent(true);
       setOtpNotice(`${data.message}. Check your inbox (and spam folder).`);
     } catch (err) {
@@ -45,7 +53,7 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      const loggedInUser = await verifyOtp(identifier, otp);
+      const loggedInUser = await verifyOtp(email.trim().toLowerCase(), otp);
       navigate(getHomePathForRole(loggedInUser.role), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Invalid OTP'));
@@ -76,7 +84,7 @@ export default function LoginPage() {
       </p>
       <h1 className="mt-2 font-serif text-3xl font-semibold text-[#F5F2EB]">Welcome back</h1>
       <p className="mt-1 text-sm text-stone-400">
-        Sign in with a real 6-digit OTP sent to your registered email, or use your password.
+        Sign in with a real 6-digit OTP sent to your registered email, or use phone &amp; password.
       </p>
 
       {/* Mode Switcher */}
@@ -125,14 +133,14 @@ export default function LoginPage() {
           <form onSubmit={handleSendOtp} className="mt-5 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-stone-300">
-                Registered Phone Number or Email
+                Registered Email Address
               </label>
               <input
-                type="text"
+                type="email"
                 required
-                placeholder="10-digit phone or you@gmail.com"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="you@gmail.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className={INPUT_CLASS}
               />
             </div>
@@ -149,7 +157,7 @@ export default function LoginPage() {
           <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-stone-300">
-                6-Digit OTP for {identifier}
+                6-Digit OTP for {email}
               </label>
               <input
                 type="text"
@@ -180,7 +188,7 @@ export default function LoginPage() {
                 }}
                 className="hover:text-[#D4AF37]"
               >
-                Change phone/email
+                Change email
               </button>
               <button
                 type="button"

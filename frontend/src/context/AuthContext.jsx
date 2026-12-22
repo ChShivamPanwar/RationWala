@@ -31,13 +31,13 @@ export function AuthProvider({ children }) {
     return res.data.user;
   }
 
-  async function requestOtp(identifier) {
-    const res = await api.post('/auth/request-otp', { identifier });
+  async function requestOtp(email) {
+    const res = await api.post('/auth/request-otp', { email });
     return res.data;
   }
 
-  async function verifyOtp(identifier, otp) {
-    const res = await api.post('/auth/verify-otp', { identifier, otp });
+  async function verifyOtp(email, otp) {
+    const res = await api.post('/auth/verify-otp', { email, otp });
     localStorage.setItem(TOKEN_KEY, res.data.token);
     setUser(res.data.user);
     return res.data.user;

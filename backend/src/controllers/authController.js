@@ -4,14 +4,7 @@ import Shop from '../models/Shop.js';
 import User from '../models/User.js';
 import { isEmailConfigured, maskEmail, sendOtpEmail } from '../utils/mailer.js';
 
-function findUserByIdentifier(rawIdentifier) {
-  const value = String(rawIdentifier || '').trim();
-  if (!value) return null;
-  if (value.includes('@')) {
-    return User.findOne({ email: value.toLowerCase() });
-  }
-  return User.findOne({ phone: value });
-}
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function signToken(user) {
   if (!process.env.JWT_SECRET) {
@@ -208,14 +201,15 @@ export async function updateEmail(req, res) {
 
 /**
  * POST /api/auth/request-otp
- * Generates a 6-digit login OTP (valid 5 mins) and emails it to the user's registered email.
- * Never returns any OTP in the HTTP response.
+ * Generates a 6-digit login OTP (valid 5 mins) and emails it strictly to a registered email.
  */
 export async function requestLoginOtp(req, res) {
   try {
-    const identifier = String(req.body.identifier || req.body.phone || req.body.email || '').trim();
-    if (!identifier) {
-      return res.status(400).json({ message: 'Enter your registered phone number or email' });
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (!EMAIL_REGEX.test(email)) {
+      return res.status(400).json({
+        message: 'Enter a valid registered email address (phone numbers are not accepted for Email OTP)',
+      });
     }
 
     if (!isEmailConfigured()) {
@@ -224,17 +218,11 @@ export async function requestLoginOtp(req, res) {
       });
     }
 
-    const user = await findUserByIdentifier(identifier);
+    const user = await User.findOne({ email });
     if (!user) {
       return res.status(404).json({
-        message: 'No account found for this phone number or email. Please sign up first.',
-      });
-    }
-
-    if (!user.email) {
-      return res.status(400).json({
         message:
-          'No email is linked to this phone number yet. Sign in with Password first and link your email.',
+          'No account is linked to this email. Sign up with email, or sign in with Password to link your email.',
       });
     }
 
@@ -263,14 +251,14 @@ export async function requestLoginOtp(req, res) {
  */
 export async function verifyLoginOtp(req, res) {
   try {
-    const identifier = String(req.body.identifier || req.body.phone || req.body.email || '').trim();
+    const email = String(req.body.email || '').trim().toLowerCase();
     const otp = String(req.body.otp || '').trim();
 
-    if (!identifier || !otp) {
-      return res.status(400).json({ message: 'Phone/email and 6-digit OTP are required' });
+    if (!EMAIL_REGEX.test(email) || !otp) {
+      return res.status(400).json({ message: 'Valid registered email and 6-digit OTP are required' });
     }
 
-    const user = await findUserByIdentifier(identifier);
+    const user = await User.findOne({ email });
     if (!user || !user.loginOtpHash || !user.loginOtpExpiresAt) {
       return res.status(400).json({ message: 'No active OTP found. Request a new OTP.' });
     }
