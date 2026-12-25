@@ -292,3 +292,22 @@ html[data-theme="light"] .rw-saffron-badge {
   background-color: rgba(255, 255, 255, 0.94) !important;
   color: #1b5e3a !important;
 }
+
+/* Respect OS/browser reduced-motion accessibility preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-fade-up,
+  .animate-slide-in,
+  .animate-pulse {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

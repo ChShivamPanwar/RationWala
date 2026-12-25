@@ -75,7 +75,7 @@ MERN PROJECT/
         ├── api/client.js             # Axios instance + Bearer JWT interceptor + error helper
         ├── utils/                    # image.js (browser compression + URL helper), sound.js (chime)
         ├── context/                  # AuthContext, CartContext, LocationContext, SocketContext, ThemeContext
-        ├── components/               # Navbar, CartDrawer, AccountDrawer, LiveTrackingMap,
+        ├── components/               # Navbar, CartDrawer, FloatingBagBar, AccountDrawer, LiveTrackingMap,
         │                             # EmailLinkBanner, ProductImage, ProtectedRoute
         └── pages/                    # HomePage, ShopPage, CartPage, CustomerOrdersPage,
                                       # LoginPage, RegisterPage, ShopkeeperDashboardPage, DeliveryDashboardPage

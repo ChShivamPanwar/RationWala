@@ -23,6 +23,7 @@ export default function CartPage() {
     pincode: user?.address?.pincode || '',
     phone: user?.phone || '',
   });
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
   const [placing, setPlacing] = useState(false);
 
@@ -62,10 +63,41 @@ export default function CartPage() {
   const belowMinOrder = itemsTotal < minOrder;
   const grandTotal = itemsTotal + deliveryFee;
 
+  function updateField(field, value) {
+    setAddress((a) => ({ ...a, [field]: value }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => ({ ...prev, [field]: '' }));
+    }
+  }
+
+  function validateCheckoutFields() {
+    const nextErrors = {};
+    if (address.street.trim().length < 3) {
+      nextErrors.street = 'Enter your house number, street, or mohalla';
+    }
+    if (address.landmark.trim().length < 3) {
+      nextErrors.landmark = 'Add a nearby landmark so the rider reaches you on time';
+    }
+    const cleanPin = address.pincode.trim();
+    if (cleanPin && !/^[0-9]{6}$/.test(cleanPin)) {
+      nextErrors.pincode = 'Pincode must be 6 digits';
+    }
+    if (!/^[0-9]{10}$/.test(address.phone.trim())) {
+      nextErrors.phone = 'Enter a valid 10-digit mobile number';
+    }
+    setFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  }
+
   async function handlePlaceOrder(e) {
     e.preventDefault();
     if (!user) {
       navigate('/login');
+      return;
+    }
+
+    if (!validateCheckoutFields()) {
+      setError('Please fix the highlighted delivery details below.');
       return;
     }
 
@@ -75,7 +107,14 @@ export default function CartPage() {
       await api.post('/orders', {
         shopId: cart.shop._id,
         items: cart.items.map((i) => ({ productId: i.product._id, qty: i.qty })),
-        address,
+        address: {
+          ...address,
+          street: address.street.trim(),
+          landmark: address.landmark.trim(),
+          area: address.area.trim(),
+          pincode: address.pincode.trim(),
+          phone: address.phone.trim(),
+        },
         paymentMethod: 'COD',
         ...(coords ? { customerLocation: { lat: coords.lat, lng: coords.lng } } : {}),
       });
@@ -131,26 +170,28 @@ export default function CartPage() {
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2 rounded-full border border-white/15 bg-black/40 px-2 py-1">
+                <div className="flex items-center gap-1 rounded-full border border-white/15 bg-black/40 px-1.5 py-0.5">
                   <button
                     type="button"
+                    aria-label={`Decrease quantity of ${product.name}`}
                     onClick={() => updateQty(product._id, -1)}
-                    className="rounded-full p-1 text-stone-300 hover:text-white"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-stone-300 transition hover:text-white active:scale-95"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
-                  <span className="min-w-4 text-center text-sm font-bold text-[#F5F2EB]">
+                  <span className="min-w-5 text-center text-sm font-bold text-[#F5F2EB]">
                     {qty}
                   </span>
                   <button
                     type="button"
+                    aria-label={`Increase quantity of ${product.name}`}
                     disabled={
                       product.stockQty !== null &&
                       product.stockQty !== undefined &&
                       qty >= product.stockQty
                     }
                     onClick={() => updateQty(product._id, 1)}
-                    className="rounded-full p-1 text-stone-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-stone-300 transition hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -203,7 +244,7 @@ export default function CartPage() {
             </div>
           )}
 
-          <form onSubmit={handlePlaceOrder} className="mt-5 space-y-3.5">
+          <form noValidate onSubmit={handlePlaceOrder} className="mt-5 space-y-3.5">
             <div>
               <label className="mb-1 block text-xs font-medium text-stone-300">
                 House / Street / Mohalla *
@@ -213,9 +254,15 @@ export default function CartPage() {
                 required
                 placeholder="e.g. House 45, Lane 3, Shastri Nagar"
                 value={address.street}
-                onChange={(e) => setAddress((a) => ({ ...a, street: e.target.value }))}
-                className={INPUT_CLASS}
+                aria-invalid={Boolean(fieldErrors.street)}
+                onChange={(e) => updateField('street', e.target.value)}
+                className={`${INPUT_CLASS} ${fieldErrors.street ? 'border-red-500/60' : ''}`}
               />
+              {fieldErrors.street && (
+                <p role="alert" className="mt-1 text-xs text-red-300">
+                  {fieldErrors.street}
+                </p>
+              )}
             </div>
 
             <div>
@@ -227,9 +274,15 @@ export default function CartPage() {
                 required
                 placeholder="e.g. Near Hanuman Mandir / Behind Water Tank"
                 value={address.landmark}
-                onChange={(e) => setAddress((a) => ({ ...a, landmark: e.target.value }))}
-                className={INPUT_CLASS}
+                aria-invalid={Boolean(fieldErrors.landmark)}
+                onChange={(e) => updateField('landmark', e.target.value)}
+                className={`${INPUT_CLASS} ${fieldErrors.landmark ? 'border-red-500/60' : ''}`}
               />
+              {fieldErrors.landmark && (
+                <p role="alert" className="mt-1 text-xs text-red-300">
+                  {fieldErrors.landmark}
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -239,7 +292,7 @@ export default function CartPage() {
                   type="text"
                   placeholder="Town / Colony"
                   value={address.area}
-                  onChange={(e) => setAddress((a) => ({ ...a, area: e.target.value }))}
+                  onChange={(e) => updateField('area', e.target.value)}
                   className={INPUT_CLASS}
                 />
               </div>
@@ -247,12 +300,19 @@ export default function CartPage() {
                 <label className="mb-1 block text-xs font-medium text-stone-300">Pincode</label>
                 <input
                   type="text"
+                  inputMode="numeric"
                   maxLength={6}
                   placeholder="6-digit code"
                   value={address.pincode}
-                  onChange={(e) => setAddress((a) => ({ ...a, pincode: e.target.value }))}
-                  className={INPUT_CLASS}
+                  aria-invalid={Boolean(fieldErrors.pincode)}
+                  onChange={(e) => updateField('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className={`${INPUT_CLASS} ${fieldErrors.pincode ? 'border-red-500/60' : ''}`}
                 />
+                {fieldErrors.pincode && (
+                  <p role="alert" className="mt-1 text-xs text-red-300">
+                    {fieldErrors.pincode}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -262,13 +322,20 @@ export default function CartPage() {
               </label>
               <input
                 type="tel"
+                inputMode="numeric"
                 required
                 maxLength={10}
                 placeholder="10-digit mobile number"
                 value={address.phone}
-                onChange={(e) => setAddress((a) => ({ ...a, phone: e.target.value }))}
-                className={INPUT_CLASS}
+                aria-invalid={Boolean(fieldErrors.phone)}
+                onChange={(e) => updateField('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                className={`${INPUT_CLASS} ${fieldErrors.phone ? 'border-red-500/60' : ''}`}
               />
+              {fieldErrors.phone && (
+                <p role="alert" className="mt-1 text-xs text-red-300">
+                  {fieldErrors.phone}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2 border-t border-white/10 pt-4 text-sm">

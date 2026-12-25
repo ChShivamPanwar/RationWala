@@ -1,7 +1,8 @@
-import { ArrowLeft, MapPin, Minus, Phone, Plus, Search, ShoppingBag, Tag, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowLeft, MapPin, Minus, Phone, Plus, RefreshCw, Search, Tag, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api, { getErrorMessage } from '../api/client.js';
+import FloatingBagBar from '../components/FloatingBagBar.jsx';
 import ProductImage from '../components/ProductImage.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useLocation } from '../context/LocationContext.jsx';
@@ -20,7 +21,7 @@ function computeDistanceKm(lat1, lng1, lat2, lng2) {
 
 export default function ShopPage() {
   const { shopId } = useParams();
-  const { cart, addToCart, updateQty, openDrawer, itemsCount, itemsTotal } = useCart();
+  const { cart, addToCart, updateQty } = useCart();
   const { coords } = useLocation();
 
   const [shop, setShop] = useState(null);
@@ -30,7 +31,7 @@ export default function ShopPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const loadShop = useCallback(() => {
     setLoading(true);
     setError('');
     api
@@ -43,14 +44,48 @@ export default function ShopPage() {
       .finally(() => setLoading(false));
   }, [shopId]);
 
+  useEffect(() => {
+    loadShop();
+  }, [loadShop]);
+
   if (loading) {
-    return <p className="py-16 text-center text-sm text-stone-400">Loading storefront...</p>;
+    return (
+      <div className="space-y-6 animate-fade-up">
+        <div className="h-4 w-36 animate-pulse rounded-full bg-[#141417]" />
+        <div className="h-44 animate-pulse rounded-3xl border border-white/10 bg-[#141417]" />
+        <div className="h-24 animate-pulse rounded-2xl border border-white/10 bg-[#141417]" />
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div
+              key={n}
+              className="h-64 animate-pulse rounded-2xl border border-white/10 bg-[#141417]"
+            />
+          ))}
+        </div>
+      </div>
+    );
   }
 
   if (error || !shop) {
     return (
-      <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center text-sm text-red-300">
-        {error || 'Shop not found'}
+      <div className="space-y-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center text-sm text-red-300">
+        <p>{error || 'Shop not found'}</p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={loadShop}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-bold uppercase tracking-wider text-black hover:bg-[#E5C158]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry
+          </button>
+          <Link
+            to="/"
+            className="inline-flex min-h-[38px] items-center rounded-full border border-white/15 px-5 py-2 text-xs font-semibold text-stone-200 hover:border-white/30"
+          >
+            Back to Shops
+          </Link>
+        </div>
       </div>
     );
   }
@@ -192,16 +227,17 @@ export default function ShopPage() {
                 placeholder={`Search items inside ${shop.name}...`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-full border border-white/10 bg-[#1A1A1F] py-2.5 pl-10 pr-9 text-xs text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none sm:text-sm"
+                aria-label={`Search items inside ${shop.name}`}
+                className="min-h-[42px] w-full rounded-full border border-white/10 bg-[#1A1A1F] py-2.5 pl-10 pr-10 text-xs text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none sm:text-sm"
               />
               {searchQuery && (
                 <button
                   type="button"
                   aria-label="Clear product search"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white"
+                  className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-stone-400 hover:text-white"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
@@ -217,7 +253,7 @@ export default function ShopPage() {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
                   selectedCategory === cat
                     ? 'bg-[#D4AF37] font-semibold text-black'
                     : 'border border-white/10 bg-[#18181D] text-stone-300 hover:border-[#D4AF37]/40 hover:text-white'
@@ -235,8 +271,24 @@ export default function ShopPage() {
 
       {/* Categorized Product Sections */}
       {groupedSections.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/15 bg-[#141417] p-12 text-center text-sm text-stone-400">
-          No matching products found inside {shop.name}.
+        <div className="rounded-2xl border border-dashed border-white/15 bg-[#141417] p-10 text-center text-sm text-stone-400 sm:p-12">
+          <p className="font-serif text-base text-[#F5F2EB]">
+            {products.length === 0
+              ? `${shop.name} hasn't added products yet.`
+              : `No matching products found inside ${shop.name}.`}
+          </p>
+          {(searchQuery || selectedCategory !== 'All') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('All');
+              }}
+              className="mt-4 min-h-[38px] rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-bold uppercase tracking-wider text-black hover:bg-[#E5C158]"
+            >
+              Show All Items
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-8">
@@ -304,25 +356,27 @@ export default function ShopPage() {
                         <span className="text-lg font-bold text-[#D4AF37]">₹{product.price}</span>
 
                         {qty > 0 ? (
-                          <div className="flex items-center gap-2 rounded-full border border-[#D4AF37] bg-[#D4AF37]/10 px-2.5 py-1">
+                          <div className="flex items-center gap-1.5 rounded-full border border-[#D4AF37] bg-[#D4AF37]/10 px-1.5 py-1">
                             <button
                               type="button"
+                              aria-label={`Decrease quantity of ${product.name}`}
                               onClick={() => updateQty(product._id, -1)}
-                              className="rounded-full p-1 text-[#D4AF37] hover:bg-[#D4AF37]/20"
+                              className="flex h-8 w-8 items-center justify-center rounded-full text-[#D4AF37] transition hover:bg-[#D4AF37]/20 active:scale-95"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
-                            <span className="min-w-4 text-center text-sm font-bold text-[#F5F2EB]">
+                            <span className="min-w-5 text-center text-sm font-bold text-[#F5F2EB]">
                               {qty}
                             </span>
                             <button
                               type="button"
+                              aria-label={`Increase quantity of ${product.name}`}
                               disabled={atLimit}
                               onClick={() => updateQty(product._id, 1)}
                               title={
                                 atLimit ? `Only ${product.stockQty} available` : 'Increase quantity'
                               }
-                              className="rounded-full p-1 text-[#D4AF37] hover:bg-[#D4AF37]/20 disabled:cursor-not-allowed disabled:opacity-40"
+                              className="flex h-8 w-8 items-center justify-center rounded-full text-[#D4AF37] transition hover:bg-[#D4AF37]/20 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
@@ -332,7 +386,7 @@ export default function ShopPage() {
                             type="button"
                             disabled={!canOrder}
                             onClick={() => addToCart(product, shop)}
-                            className="rounded-full bg-[#D4AF37] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-stone-500"
+                            className="min-h-[38px] rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] active:scale-95 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-stone-500"
                           >
                             {!shop.isOpen
                               ? 'Closed'
@@ -356,21 +410,7 @@ export default function ShopPage() {
       )}
 
       {/* Floating Mobile & Desktop Bag Bar */}
-      {itemsCount > 0 && cart.shop?._id === shop._id && (
-        <div className="fixed bottom-5 left-1/2 z-30 w-[92%] max-w-md -translate-x-1/2">
-          <button
-            type="button"
-            onClick={openDrawer}
-            className="flex w-full items-center justify-between rounded-full border border-[#D4AF37]/60 bg-[#141417]/95 px-5 py-3.5 text-sm shadow-2xl backdrop-blur-xl transition hover:border-[#D4AF37]"
-          >
-            <span className="flex items-center gap-2 font-semibold text-[#F5F2EB]">
-              <ShoppingBag className="h-4 w-4 text-[#D4AF37]" />
-              {itemsCount} item{itemsCount > 1 ? 's' : ''} in bag
-            </span>
-            <span className="font-bold text-[#D4AF37]">₹{itemsTotal} • View Bag →</span>
-          </button>
-        </div>
-      )}
+      <FloatingBagBar shopId={shop._id} />
     </div>
   );
 }

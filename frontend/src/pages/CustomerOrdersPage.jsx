@@ -104,7 +104,7 @@ export default function CustomerOrdersPage() {
         <button
           type="button"
           onClick={loadOrders}
-          className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[#141417] px-4 py-2 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]/50"
+          className="flex min-h-[38px] items-center gap-1.5 rounded-full border border-white/15 bg-[#141417] px-4 py-2 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]/50"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Refresh
@@ -112,13 +112,28 @@ export default function CustomerOrdersPage() {
       </div>
 
       {error && (
-        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
-          {error}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadOrders}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-red-400/40 bg-red-500/15 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500 hover:text-white"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry
+          </button>
         </div>
       )}
 
       {loading ? (
-        <p className="py-12 text-center text-sm text-stone-400">Loading your orders...</p>
+        <div className="space-y-4">
+          {[1, 2].map((n) => (
+            <div
+              key={n}
+              className="h-52 animate-pulse rounded-2xl border border-white/10 bg-[#141417]"
+            />
+          ))}
+        </div>
       ) : orders.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-white/15 bg-[#141417] p-12 text-center">
           <p className="font-serif text-lg text-[#F5F2EB]">You haven&apos;t placed any orders yet.</p>

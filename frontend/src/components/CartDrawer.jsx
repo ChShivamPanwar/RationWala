@@ -95,26 +95,28 @@ export default function CartDrawer() {
                     <span className="text-sm font-semibold text-[#D4AF37]">
                       ₹{product.price * qty}
                     </span>
-                    <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-2 py-0.5">
+                    <div className="flex items-center gap-1 rounded-full border border-white/15 bg-black/40 px-1.5 py-0.5">
                       <button
                         type="button"
+                        aria-label={`Decrease quantity of ${product.name}`}
                         onClick={() => updateQty(product._id, -1)}
-                        className="p-1 text-stone-300 hover:text-white"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-stone-300 transition hover:text-white active:scale-95"
                       >
-                        <Minus className="h-3 w-3" />
+                        <Minus className="h-3.5 w-3.5" />
                       </button>
                       <span className="min-w-4 text-center text-xs font-semibold">{qty}</span>
                       <button
                         type="button"
+                        aria-label={`Increase quantity of ${product.name}`}
                         disabled={
                           product.stockQty !== null &&
                           product.stockQty !== undefined &&
                           qty >= product.stockQty
                         }
                         onClick={() => updateQty(product._id, 1)}
-                        className="p-1 text-stone-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-stone-300 transition hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        <Plus className="h-3 w-3" />
+                        <Plus className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
