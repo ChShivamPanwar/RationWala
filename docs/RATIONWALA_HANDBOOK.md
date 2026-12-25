@@ -33,44 +33,50 @@ Think of a MERN app as a **Restaurant**:
 ```text
 MERN PROJECT/
 ├── .gitignore                        # Keeps node_modules/, .env, dist/, logs out of GitHub
-├── package.json                      # Root scripts: npm run build, npm start, dev:backend, dev:frontend
+├── LICENSE                           # MIT open-source license
+├── package.json                      # Root scripts: build, start, test, dev:backend, dev:frontend
 ├── railway.json                      # Railway build/start + /api/health check config
-├── README.md                         # Portfolio project summary for GitHub
+├── README.md                         # V2 portfolio showcase & local setup guide
 ├── docs/
 │   └── RATIONWALA_HANDBOOK.md        # Complete architecture, study notes, and build log
 ├── backend/
-│   ├── .env                          # Local secrets (PORT, MONGO_URI, JWT_SECRET, Cloudinary)
+│   ├── .env                          # Local secrets (PORT, MONGO_URI, JWT_SECRET, Cloudinary, Email)
 │   ├── .env.example                  # Safe template showing required/optional env variables
 │   ├── .gitignore                    # Ignores node_modules/, .env, uploads/
-│   ├── package.json                  # Express 5, Mongoose, Socket.io, Multer, Cloudinary, bcryptjs, JWT
+│   ├── package.json                  # Express 5, Mongoose 9, Socket.io, Multer, Cloudinary, xlsx, JWT
 │   ├── server.js                     # Unified production + dev HTTP/Socket.io server & React SPA host
+│   ├── tests/
+│   │   └── core.test.js              # Built-in node:test suite for geo, mailer, middleware & schemas
 │   └── src/
 │       ├── config/db.js              # MongoDB Atlas connection pool + fast fail timeout
 │       ├── middleware/
-│       │   ├── authMiddleware.js     # protect (JWT check) & authorize(...roles) RBAC guard
+│       │   ├── authMiddleware.js     # protect, optionalProtect & authorize(...roles) RBAC guard
 │       │   └── errorMiddleware.js    # validateObjectId, apiNotFound, centralized errorHandler
 │       ├── models/                   # User.js, Shop.js, Product.js, Order.js
 │       ├── controllers/              # authController, shopController, productController, orderController
 │       ├── routes/                   # authRoutes, shopRoutes, productRoutes, orderRoutes, uploadRoutes
-│       └── socket/socket.js          # JWT-authenticated Socket.io private rooms (user, shop, delivery)
+│       ├── socket/socket.js          # JWT-authenticated Socket.io rooms + live rider GPS/ETA broadcast
+│       └── utils/                    # geo.js (Haversine/ETA), imageUrl.js, mailer.js (Brevo/Resend/SMTP)
 └── frontend/
-    ├── index.html                    # Playfair Display + Plus Jakarta Sans fonts, dark theme, PWA manifest
-    ├── package.json                  # React 19, Vite 6, Tailwind CSS v4, Router, Axios, Socket.io Client
+    ├── index.html                    # Playfair Display + Plus Jakarta Sans fonts, theme pre-init, PWA
+    ├── package.json                  # React 19, Vite 6, Tailwind CSS v4, Router, Axios, Leaflet, Socket.io
     ├── vite.config.js                # Tailwind plugin + dev proxy (/api, /uploads, /socket.io)
     ├── public/
     │   ├── manifest.webmanifest      # Standalone PWA config
     │   ├── sw.js                     # Network-first app-shell Service Worker
-    │   ├── favicon.svg               # SVG vector icon
+    │   ├── logo.png                  # Brand circular logo
+    │   ├── favicon.png / favicon.svg # Browser icons
     │   ├── icon-192.png              # 192x192 PNG app icon
     │   └── icon-512.png              # 512x512 PNG app icon
     └── src/
         ├── main.jsx                  # Mounts React + registers /sw.js
-        ├── index.css                 # Tailwind v4 + Playfair/Jakarta font tokens + animations
-        ├── App.jsx                   # Routes, radial spotlight, Navbar, CartDrawer, footer
+        ├── index.css                 # Tailwind v4 + Light/Dark Gold theme CSS + animations
+        ├── App.jsx                   # Routes, CustomerOrGuestOnly, Navbar, drawers, footer
         ├── api/client.js             # Axios instance + Bearer JWT interceptor + error helper
-        ├── utils/sound.js            # Web Audio API 2-tone chime alert
-        ├── context/                  # AuthContext.jsx, CartContext.jsx, SocketContext.jsx
-        ├── components/               # Navbar.jsx, CartDrawer.jsx, ProtectedRoute.jsx
+        ├── utils/                    # image.js (browser compression + URL helper), sound.js (chime)
+        ├── context/                  # AuthContext, CartContext, LocationContext, SocketContext, ThemeContext
+        ├── components/               # Navbar, CartDrawer, AccountDrawer, LiveTrackingMap,
+        │                             # EmailLinkBanner, ProductImage, ProtectedRoute
         └── pages/                    # HomePage, ShopPage, CartPage, CustomerOrdersPage,
                                       # LoginPage, RegisterPage, ShopkeeperDashboardPage, DeliveryDashboardPage
 ```
@@ -86,41 +92,43 @@ flowchart LR
 
 ---
 
-## 4. Database Blueprint (Phase 1 Target)
+## 4. Database Blueprint (Current V2 Schema)
 
-We will store data in **4 MongoDB Collections** via Mongoose Schemas:
+Data is stored in **4 MongoDB Collections** via Mongoose Schemas:
 
 1. **`User`**
-   - `name` (String, required)
-   - `phone` (String, required, unique — primary login ID for local users)
-   - `passwordHash` (String, required — hashed via `bcryptjs`, never plain text)
+   - `name` (String, required), `phone` (String, 10 digits, unique — primary login ID), `email` (optional lowercase email for OTP login & password reset), `avatarUrl` (String)
+   - `location` (GeoJSON `Point [lng, lat]` with sparse `2dsphere` index) + `locationUpdatedAt` (Date)
+   - `passwordHash` (String, hashed via `bcryptjs`, stripped in `toJSON` alongside `loginOtpHash`, `loginOtpExpiresAt`, `passwordResetOtpHash`, `passwordResetOtpExpiresAt`)
    - `role` (`'customer' | 'shopkeeper' | 'delivery'`)
-   - `shopId` (`ObjectId` ref `'Shop'` — used when `role === 'delivery'` so a rider belongs to one shopkeeper)
+   - `shopId` (`ObjectId` ref `'Shop'` — binds a delivery rider to one shopkeeper)
    - `isAvailable` (Boolean — used by delivery riders)
+   - `address` (`{ street, landmark, area, pincode }`)
 
 2. **`Shop`**
-   - `ownerId` (`ObjectId` ref `'User'`, required)
-   - `name`, `category` (`'Kirana' | 'Dairy' | 'Bakery' | 'Medical' | 'Vegetables' | 'Other'`)
-   - `area`, `pincode`, `address`
-   - `isOpen` (Boolean, default `true`)
-   - `deliveryFee` (Number), `minOrder` (Number)
+   - `ownerId` (`ObjectId` ref `'User'`, required, unique — one shop per owner)
+   - `name`, `category` (`'Kirana' | 'Dairy' | 'Bakery' | 'Medical' | 'Vegetables' | 'Toy & Gifting' | 'Other'`)
+   - `area`, `pincode` (6 digits), `address`, `phone` (10 digits)
+   - `isOpen` (Boolean, default `true`), `deliveryFee` (Number), `minOrder` (Number)
+   - `deliveryEnabled` (Boolean, default `true`), `deliveryRadiusKm` (Number, `1–20`, default `10`)
+   - `location` (GeoJSON `Point [lng, lat]` with sparse `2dsphere` index)
 
 3. **`Product`**
-   - `shopId` (`ObjectId` ref `'Shop'`, required)
+   - `shopId` (`ObjectId` ref `'Shop'`, required, indexed)
    - `name`, `price`, `unit` (e.g., `"1 kg"`, `"500 ml"`), `category`
-   - `inStock` (Boolean, default `true`)
+   - `inStock` (Boolean, default `true`), `stockQty` (optional exact count; `null` = unlimited)
    - `imageUrl` (String, optional)
 
 4. **`Order`**
-   - `customerId` (`ObjectId` ref `'User'`)
-   - `shopId` (`ObjectId` ref `'Shop'`)
-   - `deliveryManId` (`ObjectId` ref `'User'`, nullable until assigned)
+   - `customerId` (`ObjectId` ref `'User'`), `shopId` (`ObjectId` ref `'Shop'`), `deliveryManId` (`ObjectId` ref `'User'`, nullable until assigned)
    - `items`: array of `{ productId, name, price, qty }` (**snapshot** of name & price at order time!)
-   - `totalAmount` (calculated **on the server**, never trusted from frontend)
+   - `itemsTotal`, `deliveryFee`, `totalAmount` (all calculated **on the server**, never trusted from frontend)
    - `paymentMethod` (`'COD' | 'ONLINE'`), `cashCollected` (Boolean)
-   - `address`: `{ street, landmark, phone }`
+   - `address`: `{ street, landmark, area, pincode, phone }`
    - `status`: `'placed' | 'accepted' | 'packed' | 'out_for_delivery' | 'delivered' | 'cancelled'`
-   - `deliveryOtp` (4-digit string for delivery confirmation)
+   - `deliveryOtp` (4-digit string for doorstep confirmation)
+   - `customerLocation` (`{ lat, lng }`), `riderLocation` (`{ lat, lng, updatedAt }`)
+   - `hiddenBy` (`[ObjectId]` ref `'User'` — per-user past-order deletion; document is purged when all participants delete it)
 
 ### Key Design Rules to Remember
 - **Snapshot Pricing:** Copy `name` and `price` into `Order.items` so historical receipts never change when a shop updates prices later.
@@ -165,6 +173,8 @@ We will store data in **4 MongoDB Collections** via Mongoose Schemas:
 - [x] **Phase 3:** Shopkeeper Dashboard (`/shopkeeper`) & Delivery Man Panel (`/delivery`), rider availability toggle, and COD cash tracking.
 - [x] **Phase 4:** Socket.io real-time order alerts + chime, live progress updates, and Multer product image uploads.
 - [x] **Phase 5:** Production hardening (ObjectId validation, centralized error handler, security headers, unified React `dist/` serving, `railway.json`), handbook & README finalized.
+- [x] **Phase 6 (V2):** 10–20 km geospatial discovery, Leaflet live map + ETA, delivery range toggles, RBAC isolation, avatars & Account drawer, bulk CSV/Excel upload, per-user past-order hiding (`hiddenBy`), Light/Dark Gold dual themes, and HTTPS Brevo Email OTP.
+- [x] **Phase 7 (Portfolio Freeze):** MIT `LICENSE`, built-in `node:test` unit suite, CastError body ID hardening, V2 `README.md`, and synced handbook.
 
 ---
 
@@ -328,10 +338,11 @@ flowchart LR
 - **Auth & Image Storage:** JWT (`jsonwebtoken`) + `bcryptjs` + `multer` with optional **Cloudinary** cloud upload (automatic fallback to `/uploads` locally)
 - **Installable PWA:** Standalone Chrome/Android install via `manifest.webmanifest`, `sw.js`, and 192px/512px PNG icons
 
-### UI Design System (Dark Editorial Edition)
-- **Palette:** Obsidian background (`#0A0A0B`), elevated cards (`#141417`), crisp dark inputs (`#1A1A1F`), warm ivory text (`#F5F2EB`), muted stone (`#9E9A90`), champagne gold accent (`#D4AF37`), and emerald (`#10B981`) for `Open` / `Live` / `Delivered` states.
+### UI Design System (Dual Theme: Fresh Express Light & Dark Gold Editorial)
+- **Fresh Express Light (Default):** Crisp light storefront inspired by Blinkit/Zomato with Harvest Forest Green (`#1B5E3A`), Saffron Orange (`#F58220`), visual category tiles, and vibrant store banners (`ThemeContext.jsx`, `index.css`).
+- **Dark Editorial Edition:** Obsidian background (`#0A0A0B`), elevated cards (`#141417`), crisp dark inputs (`#1A1A1F`), warm ivory text (`#F5F2EB`), muted stone (`#9E9A90`), champagne gold accent (`#D4AF37`), and emerald (`#10B981`) for `Open` / `Live` / `Delivered` states.
 - **Typography:** `Playfair Display` (`font-serif`) for editorial headlines & shop names; `Plus Jakarta Sans` (`font-sans`) for sharp UI controls, forms, prices, and OTP badges.
-- **Interactive Additions:** Slide-over `CartDrawer`, home category filter strip, in-shop live product search, and live `Socket.io` chime + status progress bar.
+- **Interactive Additions:** Slide-over `CartDrawer` & `AccountDrawer`, home category filter strip, in-shop live product search, Leaflet live tracking map, and live `Socket.io` chime + status progress bar.
 
 ### Complete Git Commit Log
 1. `3b53017` — Phase 0 & Phase 1: RationWala setup, Atlas models, JWT auth, and Shop/Product/Order APIs
@@ -341,6 +352,14 @@ flowchart LR
 5. `29432ea` — Phase 5: RationWala production hardening, unified build, and Railway config
 6. `c6adeb7` — Add Cloudinary cloud uploads with local fallback and installable PWA support
 7. `c74ec01` — Redesign RationWala with Maison Lune dark editorial UI and slide-over bag drawer
+8. `ce5a49e` — Docs: Complete RationWala handbook through dark UI and live Railway deploy
+9. `1655a9a` — Fix mobile responsiveness, image uploads/links, Toy & Gifting category, stock limit checker, and Phone OTP login
+10. `fd58f3a` — Remove Demo OTP and add real Email OTP via Gmail SMTP (nodemailer)
+11. `aee2108` — Enforce strict email-only input for Email OTP and add SMTP timeouts
+12. `543e939` — Add user profile logo, slide-over Account panel, and OTP-required password reset
+13. `a25e42d` — Release RationWala V2: 10-20km discovery, live GPS map & ETA, delivery range controls, avatars, RBAC, bulk CSV/Excel upload, and new branding
+14. `b60f4f1` — Allow deleting past orders per user and add predefined/custom product category dropdown
+15. `e92237c` — Add 1-click Blinkit/Zomato Light & Dark Gold theme switcher and HTTPS Brevo email OTP support for Railway
 
 ### Scaling Path for Future Growth (When Traffic Hits 10,000+ Users)
 1. **Database Indexes** *(Already started on `Shop.pincode`)* → **CDN/Cloudinary** *(Already wired)* → **Redis Cache** (cache `GET /api/shops?pincode=...` & invalidate on shop toggle) → **Vertical Scaling** (more CPU/RAM) → **Load Balancer + Horizontal Scaling** (multiple stateless Node servers sharing Socket.io via `@socket.io/redis-adapter`).
@@ -378,8 +397,13 @@ flowchart LR
 
 ### 15.3 New V2 API Endpoints Reference
 - `PATCH /api/auth/location` — Syncs `{ lat, lng, syncShop? }` for any logged-in role; broadcasts live rider ETA for active deliveries.
+- `PATCH /api/auth/profile` & `PATCH /api/auth/email` — Updates profile details, saved address, avatar URL, and linked email.
+- `POST /api/auth/request-otp`, `POST /api/auth/verify-otp` — Email-only 6-digit login OTP flow via `mailer.js` (Brevo HTTPS API, Resend, custom webhook, or Gmail SMTP).
+- `POST /api/auth/request-password-otp`, `POST /api/auth/reset-password`, `POST /api/auth/me/password-otp`, `PATCH /api/auth/password` — Public and logged-in OTP-gated password resets.
+- `DELETE /api/auth/me` — Permanent account deletion (requires `DELETE` confirmation; cancels active orders and restores bounded `stockQty`).
 - `POST /api/uploads/avatar` — Uploads compressed profile picture for any logged-in user (`multipart/form-data`, field `image`).
-- `GET /api/shops?q=&lat=&lng=&radiusKm=15` — Global shop search + 10–20 km Haversine filter (returns `distanceKm` & `etaMinutes`; strictly scoped to owner when called by a shopkeeper).
+- `GET /api/shops?q=&lat=&lng=&radiusKm=15` — Global shop search + 10–20 km Haversine filter (returns `distanceKm`, `withinDeliveryRange`, & `etaMinutes`; strictly scoped to owner when called by a shopkeeper).
+- `PATCH /api/shops/mine` — Updates shop metadata, `deliveryEnabled`, `deliveryRadiusKm` (`1–20`), and GPS pin.
 - `POST /api/products/bulk` — Imports `.csv`, `.xlsx`, or `.xls` product catalogue in bulk (`multipart/form-data`, field `file`, shopkeeper only).
 - **Shopkeeper Delivery Range & Deliver ON/OFF (`Shop.deliveryEnabled`, `Shop.deliveryRadiusKm`)**:
   - Every shopkeeper chooses whether to offer home delivery (`Delivering: ON` / `Not Delivering (OFF)`) and sets their exact max delivery range (`1–20 km`, quick presets `2 / 5 / 10 / 15 / 20 km`).

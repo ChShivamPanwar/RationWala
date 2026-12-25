@@ -190,6 +190,9 @@ export async function createOrder(req, res) {
       const firstMsg = Object.values(error.errors)[0]?.message || 'Validation failed';
       return res.status(400).json({ message: firstMsg });
     }
+    if (error.name === 'CastError') {
+      return res.status(400).json({ message: 'Invalid ID format' });
+    }
     console.error('Create order error:', error);
     return res.status(500).json({ message: 'Server error placing order' });
   }
@@ -311,6 +314,9 @@ export async function assignDeliveryMan(req, res) {
 
     return res.json({ order });
   } catch (error) {
+    if (error.name === 'CastError') {
+      return res.status(400).json({ message: 'Invalid ID format' });
+    }
     console.error('Assign delivery man error:', error);
     return res.status(500).json({ message: 'Server error assigning delivery rider' });
   }
