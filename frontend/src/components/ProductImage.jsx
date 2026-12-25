@@ -29,7 +29,7 @@ export default function ProductImage({
           {(alt || 'RW').slice(0, 2).toUpperCase()}
         </span>
         {category && (
-          <span className="mt-1 text-[10px] uppercase tracking-[0.22em] text-stone-500">
+          <span className="mt-1 max-w-full truncate px-1.5 text-center text-[9px] uppercase tracking-[0.16em] text-stone-500">
             {category}
           </span>
         )}

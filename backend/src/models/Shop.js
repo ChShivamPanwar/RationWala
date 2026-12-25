@@ -65,6 +65,11 @@ const shopSchema = new mongoose.Schema(
       min: [1, 'Delivery range must be at least 1 km'],
       max: [20, 'Delivery range cannot exceed 20 km'],
     },
+    bannerUrl: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     // GeoJSON location for hyperlocal 10-20 km shop discovery & delivery maps
     location: {
       type: {

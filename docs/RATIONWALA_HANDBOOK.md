@@ -109,7 +109,7 @@ Data is stored in **4 MongoDB Collections** via Mongoose Schemas:
    - `ownerId` (`ObjectId` ref `'User'`, required, unique — one shop per owner)
    - `name`, `category` (`'Kirana' | 'Dairy' | 'Bakery' | 'Medical' | 'Vegetables' | 'Toy & Gifting' | 'Other'`)
    - `area`, `pincode` (6 digits), `address`, `phone` (10 digits)
-   - `isOpen` (Boolean, default `true`), `deliveryFee` (Number), `minOrder` (Number)
+   - `isOpen` (Boolean, default `true`), `deliveryFee` (Number), `minOrder` (Number), `bannerUrl` (String, optional storefront banner photo)
    - `deliveryEnabled` (Boolean, default `true`), `deliveryRadiusKm` (Number, `1–20`, default `10`)
    - `location` (GeoJSON `Point [lng, lat]` with sparse `2dsphere` index)
 
@@ -401,6 +401,7 @@ flowchart LR
 - `POST /api/auth/request-otp`, `POST /api/auth/verify-otp` — Email-only 6-digit login OTP flow via `mailer.js` (Brevo HTTPS API, Resend, custom webhook, or Gmail SMTP).
 - `POST /api/auth/request-password-otp`, `POST /api/auth/reset-password`, `POST /api/auth/me/password-otp`, `PATCH /api/auth/password` — Public and logged-in OTP-gated password resets.
 - `DELETE /api/auth/me` — Permanent account deletion (requires `DELETE` confirmation; cancels active orders and restores bounded `stockQty`).
+- `POST /api/uploads/shop-banner` — Uploads compressed storefront banner photo for a shopkeeper (`multipart/form-data`, field `image`).
 - `POST /api/uploads/avatar` — Uploads compressed profile picture for any logged-in user (`multipart/form-data`, field `image`).
 - `GET /api/shops?q=&lat=&lng=&radiusKm=15` — Global shop search + 10–20 km Haversine filter (returns `distanceKm`, `withinDeliveryRange`, & `etaMinutes`; strictly scoped to owner when called by a shopkeeper).
 - `PATCH /api/shops/mine` — Updates shop metadata, `deliveryEnabled`, `deliveryRadiusKm` (`1–20`), and GPS pin.

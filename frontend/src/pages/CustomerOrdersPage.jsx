@@ -97,8 +97,7 @@ export default function CustomerOrdersPage() {
           </p>
           <h1 className="mt-1 font-serif text-3xl font-semibold text-[#F5F2EB]">My Orders</h1>
           <p className="text-sm text-stone-400">
-            Status updates automatically in real time. Share your 4-digit OTP with the rider on
-            arrival.
+            Live status &amp; 4-digit doorstep OTP.
           </p>
         </div>
         <button

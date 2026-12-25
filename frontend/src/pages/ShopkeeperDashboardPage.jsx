@@ -80,6 +80,8 @@ export default function ShopkeeperDashboardPage() {
   // Bulk CSV/Excel catalogue upload state
   const [bulkUploading, setBulkUploading] = useState(false);
   const [bulkReport, setBulkReport] = useState(null);
+  const [bulkFormatHint, setBulkFormatHint] = useState('');
+  const [bannerPreviewError, setBannerPreviewError] = useState(false);
 
   // Create or Edit shop form
   const [editingShop, setEditingShop] = useState(false);
@@ -94,9 +96,11 @@ export default function ShopkeeperDashboardPage() {
     minOrder: 0,
     deliveryEnabled: true,
     deliveryRadiusKm: 10,
+    bannerUrl: '',
     lat: '',
     lng: '',
   });
+  const [uploadingBanner, setUploadingBanner] = useState(false);
 
   // Add product form
   const [productForm, setProductForm] = useState({
@@ -145,6 +149,7 @@ export default function ShopkeeperDashboardPage() {
         minOrder: myShop.minOrder || 0,
         deliveryEnabled: myShop.deliveryEnabled !== false,
         deliveryRadiusKm: myShop.deliveryRadiusKm ?? 10,
+        bannerUrl: myShop.bannerUrl || '',
         lat: myShop.location?.coordinates?.[1] ?? '',
         lng: myShop.location?.coordinates?.[0] ?? '',
       });
@@ -247,8 +252,19 @@ export default function ShopkeeperDashboardPage() {
     e.target.value = '';
     if (!file) return;
 
+    const formatGuide =
+      'Upload a .csv, .xlsx, or .xls sheet with columns name, price, unit, category, stockQty, imageUrl, inStock to import up to 500 items at once.';
+
     setError('');
     setBulkReport(null);
+    setBulkFormatHint('');
+
+    if (!/\.(csv|xlsx|xls)$/i.test(file.name || '')) {
+      setError(`Unsupported file "${file.name}".`);
+      setBulkFormatHint(formatGuide);
+      return;
+    }
+
     setBulkUploading(true);
     try {
       const formData = new FormData();
@@ -257,6 +273,9 @@ export default function ShopkeeperDashboardPage() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setBulkReport(res.data);
+      if (res.data?.skippedCount > 0) {
+        setBulkFormatHint(formatGuide);
+      }
       if (Array.isArray(res.data.products) && res.data.products.length > 0) {
         setProducts((prev) => [...res.data.products, ...prev]);
       }
@@ -266,15 +285,38 @@ export default function ShopkeeperDashboardPage() {
       if (data?.errors?.length) {
         setBulkReport(data);
       }
+      setBulkFormatHint(formatGuide);
       setError(getErrorMessage(err, 'Bulk catalogue upload failed'));
     } finally {
       setBulkUploading(false);
     }
   }
 
+  function validateShopForm() {
+    if (!shopForm.name.trim()) return 'Enter your shop name.';
+    if (!shopForm.area.trim()) return 'Enter your area or town.';
+    if (!/^[0-9]{6}$/.test(String(shopForm.pincode).trim())) {
+      return 'Pincode must be 6 digits (e.g. 201002).';
+    }
+    if (!shopForm.address.trim()) return 'Enter your shop address.';
+    if (!/^[0-9]{10}$/.test(String(shopForm.phone).trim())) {
+      return 'Shop phone must be a 10-digit mobile number.';
+    }
+    const radius = Number(shopForm.deliveryRadiusKm);
+    if (!Number.isFinite(radius) || radius < 1 || radius > 20) {
+      return 'Delivery range must be between 1 and 20 km.';
+    }
+    return '';
+  }
+
   async function handleCreateShop(e) {
     e.preventDefault();
     setError('');
+    const validationErr = validateShopForm();
+    if (validationErr) {
+      setError(validationErr);
+      return;
+    }
     try {
       const resolvedLat = shopForm.lat !== '' ? Number(shopForm.lat) : coords?.lat;
       const resolvedLng = shopForm.lng !== '' ? Number(shopForm.lng) : coords?.lng;
@@ -299,6 +341,11 @@ export default function ShopkeeperDashboardPage() {
   async function handleSaveShopEdit(e) {
     e.preventDefault();
     setError('');
+    const validationErr = validateShopForm();
+    if (validationErr) {
+      setError(validationErr);
+      return;
+    }
     try {
       const payload = {
         ...shopForm,
@@ -366,10 +413,63 @@ export default function ShopkeeperDashboardPage() {
     return res.data;
   }
 
+  async function handleBannerUpload(e, autoSave = false) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type?.startsWith('image/')) {
+      setError('Unsupported banner format. Upload a JPG, PNG, WebP, HEIC, or GIF image (max 10 MB).');
+      return;
+    }
+
+    setError('');
+    setBannerPreviewError(false);
+    setUploadingBanner(true);
+    try {
+      const prepared = await compressImageFile(file, 1280);
+      const formData = new FormData();
+      formData.append('image', prepared);
+      const res = await api.post('/uploads/shop-banner', formData);
+      const nextUrl = res.data.bannerUrl;
+      setShopForm((f) => ({ ...f, bannerUrl: nextUrl }));
+
+      if (autoSave && shop) {
+        const shopRes = await api.patch('/shops/mine', { bannerUrl: nextUrl });
+        setShop(shopRes.data.shop);
+        flashNotice('Shop banner updated! Customers now see your storefront photo.');
+      } else {
+        flashNotice('Shop banner uploaded! Save your shop to publish.');
+      }
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not upload shop banner'));
+    } finally {
+      setUploadingBanner(false);
+    }
+  }
+
+  async function handleRemoveBanner(autoSave = false) {
+    setShopForm((f) => ({ ...f, bannerUrl: '' }));
+    if (autoSave && shop) {
+      try {
+        const res = await api.patch('/shops/mine', { bannerUrl: '' });
+        setShop(res.data.shop);
+        flashNotice('Shop banner removed');
+      } catch (err) {
+        setError(getErrorMessage(err, 'Could not remove shop banner'));
+      }
+    }
+  }
+
   async function handleImageUpload(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+
+    if (!file.type?.startsWith('image/')) {
+      setError('Unsupported photo format. Upload a JPG, PNG, WebP, HEIC, or GIF image (max 10 MB).');
+      return;
+    }
 
     setError('');
     setPreviewError(false);
@@ -394,6 +494,11 @@ export default function ShopkeeperDashboardPage() {
     e.target.value = '';
     if (!file) return;
 
+    if (!file.type?.startsWith('image/')) {
+      setError('Unsupported photo format. Upload a JPG, PNG, WebP, HEIC, or GIF image (max 10 MB).');
+      return;
+    }
+
     setError('');
     setUploadingEditImage(true);
     try {
@@ -410,6 +515,26 @@ export default function ShopkeeperDashboardPage() {
   async function handleAddProduct(e) {
     e.preventDefault();
     setError('');
+    if (!productForm.name.trim()) {
+      setError('Enter an item name.');
+      return;
+    }
+    const price = Number(productForm.price);
+    if (productForm.price === '' || !Number.isFinite(price) || price < 0) {
+      setError('Price must be a valid number (0 or more).');
+      return;
+    }
+    if (!productForm.unit.trim()) {
+      setError('Enter item unit (e.g. 1 kg, 500 ml, 1 pc).');
+      return;
+    }
+    if (productForm.stockQty !== '') {
+      const sq = Number(productForm.stockQty);
+      if (!Number.isInteger(sq) || sq < 0) {
+        setError('Stock quantity must be a whole number (0 or more), or leave blank for unlimited.');
+        return;
+      }
+    }
     const resolvedCategory =
       productForm.category === CUSTOM_CATEGORY_VALUE
         ? productForm.customCategory.trim()
@@ -514,6 +639,18 @@ export default function ShopkeeperDashboardPage() {
   async function handleAddRider(e) {
     e.preventDefault();
     setError('');
+    if (!riderForm.name.trim()) {
+      setError('Enter the delivery rider name.');
+      return;
+    }
+    if (!/^[0-9]{10}$/.test(String(riderForm.phone).trim())) {
+      setError('Rider phone must be a 10-digit mobile number.');
+      return;
+    }
+    if (String(riderForm.password).length < 6) {
+      setError('Initial password must be at least 6 characters.');
+      return;
+    }
     try {
       const res = await api.post('/auth/delivery-men', riderForm);
       setDeliveryMen((prev) => [...prev, res.data.deliveryMan]);
@@ -575,9 +712,6 @@ export default function ShopkeeperDashboardPage() {
             Set Up Your Local Shop
           </h1>
         </div>
-        <p className="mt-1.5 text-sm text-stone-400">
-          Once created, nearby customers can search your pincode and order from you.
-        </p>
 
         {error && (
           <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
@@ -585,7 +719,7 @@ export default function ShopkeeperDashboardPage() {
           </div>
         )}
 
-        <form onSubmit={handleCreateShop} className="mt-6 space-y-4">
+        <form noValidate onSubmit={handleCreateShop} className="mt-5 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-stone-300">Shop Name *</label>
@@ -758,9 +892,62 @@ export default function ShopkeeperDashboardPage() {
             </div>
           </div>
 
+            <div className="rounded-2xl border border-white/10 bg-[#121216] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-[#F5F2EB]">
+                <ImagePlus className="h-3.5 w-3.5 text-[#D4AF37]" />
+                Shop Banner / Photo (Optional)
+              </p>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-3 py-1 text-[11px] font-semibold text-[#D4AF37] hover:bg-[#D4AF37] hover:text-black">
+                <Upload className="h-3 w-3" />
+                {uploadingBanner ? 'Uploading...' : 'Upload Photo'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleBannerUpload(e, false)}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <input
+              type="text"
+              placeholder="Shop banner URL (optional)"
+              value={shopForm.bannerUrl}
+              onChange={(e) => {
+                setBannerPreviewError(false);
+                setShopForm((f) => ({ ...f, bannerUrl: e.target.value }));
+              }}
+              className={INPUT_CLASS}
+            />
+            {shopForm.bannerUrl && (
+              <div className="relative h-28 overflow-hidden rounded-xl border border-white/10">
+                <ProductImage
+                  src={shopForm.bannerUrl}
+                  alt={shopForm.name || 'Shop banner'}
+                  category={shopForm.category}
+                  onLoadError={() => setBannerPreviewError(true)}
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveBanner(false)}
+                  className="absolute right-2 top-2 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-red-600"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+            {bannerPreviewError && shopForm.bannerUrl && (
+              <p className="text-xs text-amber-300">
+                Could not preview this URL — use a direct JPG, PNG, WebP, or GIF image link (or
+                upload a file above).
+              </p>
+            )}
+          </div>
+
           <button
             type="submit"
-            className="w-full rounded-full bg-[#D4AF37] py-3 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158]"
+            disabled={uploadingBanner}
+            className="w-full rounded-full bg-[#D4AF37] py-3 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#E5C158] disabled:opacity-60"
           >
             Create Shop &amp; Open for Orders
           </button>
@@ -786,6 +973,36 @@ export default function ShopkeeperDashboardPage() {
     <div className="space-y-6 animate-fade-up">
       {/* Shop Header & Open/Close Toggle */}
       <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#16161B] to-[#101014] p-5 sm:p-6">
+        {shop.bannerUrl && (
+          <div className="relative mb-4 h-32 w-full overflow-hidden rounded-2xl border border-white/10 sm:h-44">
+            <ProductImage
+              src={shop.bannerUrl}
+              alt={`${shop.name} banner`}
+              category={shop.category}
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute bottom-2.5 right-2.5 flex items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-sm transition hover:bg-black">
+                <ImagePlus className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span>{uploadingBanner ? 'Uploading...' : 'Change Banner'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleBannerUpload(e, true)}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => handleRemoveBanner(true)}
+                className="rounded-full bg-black/75 px-2.5 py-1.5 text-[11px] font-semibold text-red-300 backdrop-blur-sm transition hover:bg-red-600 hover:text-white"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -802,6 +1019,18 @@ export default function ShopkeeperDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {!shop.bannerUrl && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-2 text-xs font-semibold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>{uploadingBanner ? 'Uploading...' : 'Add Banner'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleBannerUpload(e, true)}
+                  className="hidden"
+                />
+              </label>
+            )}
             <button
               type="button"
               onClick={() => handlePinCurrentGps(true)}
@@ -889,6 +1118,7 @@ export default function ShopkeeperDashboardPage() {
         {/* Inline Edit Shop Details */}
         {editingShop && (
           <form
+            noValidate
             onSubmit={handleSaveShopEdit}
             className="mt-5 grid gap-3 rounded-2xl border border-white/10 bg-[#0A0A0B]/70 p-4 sm:grid-cols-12"
           >
@@ -1016,6 +1246,48 @@ export default function ShopkeeperDashboardPage() {
                 />
                 Allow home delivery orders within this range
               </label>
+            </div>
+            <div className="sm:col-span-12 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[11px] text-stone-400">Shop Banner / Storefront Photo</label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A1F] px-3 py-1 text-[11px] font-semibold text-stone-200 hover:border-[#D4AF37]/50">
+                  <ImagePlus className="h-3.5 w-3.5 text-[#D4AF37]" />
+                  <span>{uploadingBanner ? 'Uploading...' : 'Upload Banner'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleBannerUpload(e, false)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <input
+                  type="text"
+                  placeholder="Shop banner URL (optional)"
+                  value={shopForm.bannerUrl}
+                  onChange={(e) => {
+                    setBannerPreviewError(false);
+                    setShopForm((f) => ({ ...f, bannerUrl: e.target.value }));
+                  }}
+                  className={INPUT_CLASS}
+                />
+                {shopForm.bannerUrl && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveBanner(false)}
+                    className="shrink-0 rounded-xl border border-red-500/35 px-3 py-2 text-xs text-red-300 hover:bg-red-500/15"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              {bannerPreviewError && shopForm.bannerUrl && (
+                <p className="text-xs text-amber-300">
+                  Could not preview this URL — use a direct JPG, PNG, WebP, or GIF image link (or
+                  upload a file above).
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-12">
               <button
@@ -1253,17 +1525,10 @@ export default function ShopkeeperDashboardPage() {
           {/* Bulk Catalogue Upload (CSV / Excel) */}
           <div className="rounded-2xl border border-[#D4AF37]/30 bg-gradient-to-br from-[#17171D] to-[#121216] p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#D4AF37]">
-                  <FileSpreadsheet className="h-4 w-4" />
-                  Bulk Catalogue Upload (CSV / Excel)
-                </p>
-                <p className="mt-1 text-xs text-stone-400">
-                  Upload a <code>.csv</code>, <code>.xlsx</code>, or <code>.xls</code> sheet with
-                  columns <code>name, price, unit, category, stockQty, imageUrl, inStock</code> to
-                  import up to 500 items at once. Individual item management below stays active.
-                </p>
-              </div>
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#D4AF37]">
+                <FileSpreadsheet className="h-4 w-4" />
+                Bulk Catalogue Upload (CSV / Excel)
+              </p>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -1287,6 +1552,12 @@ export default function ShopkeeperDashboardPage() {
               </div>
             </div>
 
+            {bulkFormatHint && (
+              <div className="mt-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
+                {bulkFormatHint}
+              </div>
+            )}
+
             {bulkReport && (
               <div className="mt-3 rounded-xl border border-white/10 bg-[#0A0A0B]/70 p-3 text-xs">
                 <p className="font-semibold text-[#F5F2EB]">
@@ -1307,6 +1578,7 @@ export default function ShopkeeperDashboardPage() {
           </div>
 
           <form
+            noValidate
             onSubmit={handleAddProduct}
             className="grid gap-3 rounded-2xl border border-white/10 bg-[#141417] p-4 sm:grid-cols-12 sm:p-5"
           >
@@ -1417,7 +1689,7 @@ export default function ShopkeeperDashboardPage() {
               </label>
               <input
                 type="text"
-                placeholder="Or paste direct image URL / Google Drive link"
+                placeholder="Image URL (optional)"
                 value={productForm.imageUrl}
                 onChange={(e) => {
                   setPreviewError(false);
@@ -1624,19 +1896,16 @@ export default function ShopkeeperDashboardPage() {
       {activeTab === 'riders' && (
         <section className="grid gap-6 lg:grid-cols-12">
           <form
+            noValidate
             onSubmit={handleAddRider}
             className="space-y-4 rounded-2xl border border-white/10 bg-[#141417] p-5 lg:col-span-5"
           >
             <div className="flex items-center gap-2 text-[#D4AF37]">
               <UserPlus className="h-5 w-5" />
               <h2 className="font-serif text-lg font-semibold text-[#F5F2EB]">
-                Add Your Own Delivery Man
+                Add Delivery Rider
               </h2>
             </div>
-            <p className="text-xs text-stone-400">
-              Create a login for your shop&apos;s delivery rider so they only receive orders from
-              your shop.
-            </p>
 
             <div>
               <label className="mb-1 block text-xs font-medium text-stone-300">Rider Name *</label>

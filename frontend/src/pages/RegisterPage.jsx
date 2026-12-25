@@ -24,10 +24,31 @@ export default function RegisterPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    if (form.name.trim().length < 2) {
+      setError('Enter your full name (at least 2 characters).');
+      return;
+    }
+    if (!/^[0-9]{10}$/.test(form.phone.trim())) {
+      setError('Phone number must be 10 digits (e.g. 9876543210).');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setError('Enter a valid email address (used for Email OTP login).');
+      return;
+    }
+    if (form.password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
     setSubmitting(true);
 
     try {
-      const createdUser = await register(form);
+      const createdUser = await register({
+        ...form,
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim().toLowerCase(),
+      });
       navigate(getHomePathForRole(createdUser.role), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Registration failed'));
@@ -57,9 +78,6 @@ export default function RegisterPage() {
       <h1 className="font-serif text-3xl font-semibold text-[#F5F2EB]">
         Create your account
       </h1>
-      <p className="mt-1 text-sm text-stone-400">
-        Order from nearby stores or register your own neighborhood shop.
-      </p>
 
       {error && (
         <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
@@ -67,7 +85,7 @@ export default function RegisterPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div>
           <label className="mb-1.5 block text-xs font-medium text-stone-300">Account Type</label>
           <div className="grid grid-cols-2 gap-2.5">
@@ -89,9 +107,6 @@ export default function RegisterPage() {
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-[11px] text-stone-500">
-            Delivery riders receive their login directly from their shopkeeper.
-          </p>
         </div>
 
         <div>

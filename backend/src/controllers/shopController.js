@@ -8,6 +8,7 @@ import {
   haversineKm,
   parseCoords,
 } from '../utils/geo.js';
+import { normalizeImageUrl } from '../utils/imageUrl.js';
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -42,6 +43,7 @@ export async function createShop(req, res) {
       minOrder = 0,
       deliveryEnabled = true,
       deliveryRadiusKm = 10,
+      bannerUrl = '',
     } = req.body;
     const coords = resolveCoordsFromBody(req.body, req.user);
 
@@ -57,6 +59,7 @@ export async function createShop(req, res) {
       minOrder,
       deliveryEnabled: Boolean(deliveryEnabled),
       deliveryRadiusKm: Math.min(20, Math.max(1, Number(deliveryRadiusKm) || 10)),
+      bannerUrl: normalizeImageUrl(bannerUrl),
       ...(coords ? { location: buildGeoPoint(coords.lat, coords.lng) } : {}),
     });
 
@@ -139,6 +142,7 @@ export async function updateMyShop(req, res) {
       'minOrder',
       'deliveryEnabled',
       'deliveryRadiusKm',
+      'bannerUrl',
     ];
     for (const field of allowedFields) {
       if (req.body[field] !== undefined) {
@@ -150,6 +154,8 @@ export async function updateMyShop(req, res) {
           shop[field] = val;
         } else if (field === 'deliveryEnabled') {
           shop[field] = Boolean(req.body[field]);
+        } else if (field === 'bannerUrl') {
+          shop[field] = normalizeImageUrl(req.body[field]);
         } else {
           shop[field] = req.body[field];
         }

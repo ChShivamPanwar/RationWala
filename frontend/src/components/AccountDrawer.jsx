@@ -195,6 +195,11 @@ export default function AccountDrawer() {
   async function handleAvatarUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type?.startsWith('image/')) {
+      setProfileError('Upload a valid JPG, PNG, WebP, HEIC, or GIF image (max 10 MB).');
+      e.target.value = '';
+      return;
+    }
     setUploadingAvatar(true);
     setProfileError('');
     setProfileMsg('');
@@ -232,9 +237,27 @@ export default function AccountDrawer() {
 
   async function handleSaveProfile(e) {
     e.preventDefault();
-    setProfileSaving(true);
     setProfileMsg('');
     setProfileError('');
+    if (!profileForm.name.trim()) {
+      setProfileError('Name cannot be empty.');
+      return;
+    }
+    if (!/^[0-9]{10}$/.test(String(profileForm.phone).trim())) {
+      setProfileError('Phone number must be 10 digits (e.g. 9876543210).');
+      return;
+    }
+    const cleanEmail = String(profileForm.email || '').trim();
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setProfileError('Enter a valid email address (e.g. you@gmail.com).');
+      return;
+    }
+    const cleanPin = String(profileForm.pincode || '').trim();
+    if (cleanPin && !/^[0-9]{6}$/.test(cleanPin)) {
+      setProfileError('Pincode must be 6 digits (e.g. 201002).');
+      return;
+    }
+    setProfileSaving(true);
     try {
       await updateProfile({
         name: profileForm.name,
@@ -273,9 +296,17 @@ export default function AccountDrawer() {
 
   async function handlePasswordUpdate(e) {
     e.preventDefault();
-    setPasswordSaving(true);
     setPasswordMsg('');
     setPasswordError('');
+    if (!/^[0-9]{6}$/.test(passwordForm.otp.trim())) {
+      setPasswordError('Enter the 6-digit numeric Email OTP first.');
+      return;
+    }
+    if (passwordForm.newPassword.length < 6) {
+      setPasswordError('New password must be at least 6 characters.');
+      return;
+    }
+    setPasswordSaving(true);
     try {
       const data = await changePassword(passwordForm.otp, passwordForm.newPassword);
       setPasswordForm({ otp: '', newPassword: '' });
@@ -610,15 +641,10 @@ export default function AccountDrawer() {
 
           {/* TAB 2: PROFILE SETTINGS */}
           {accountDrawerTab === 'profile' && (
-            <form onSubmit={handleSaveProfile} className="space-y-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
-                  Personal Details &amp; Photo
-                </p>
-                <p className="mt-0.5 text-xs text-stone-400">
-                  Upload your profile picture and update your details or live GPS location.
-                </p>
-              </div>
+            <form noValidate onSubmit={handleSaveProfile} className="space-y-4">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+                Personal Details &amp; Photo
+              </p>
 
               {/* Profile Picture Upload Card */}
               <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-[#17171C] p-3.5">
@@ -902,23 +928,19 @@ export default function AccountDrawer() {
 
                 {!user.email ? (
                   <div className="space-y-2.5 text-xs text-stone-400">
-                    <p>
-                      For security, passwords can only be reset with an Email OTP. Link your email
-                      in Profile first.
-                    </p>
+                    <p>Link your email in Profile to reset your password.</p>
                     <button
                       type="button"
                       onClick={() => setAccountDrawerTab('profile')}
                       className="w-full rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 py-2 text-xs font-semibold uppercase tracking-wider text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black"
                     >
-                      Go to Profile to Link Email
+                      Go to Profile
                     </button>
                   </div>
                 ) : !resetOtpSent ? (
                   <div className="space-y-2.5">
                     <p className="text-xs text-stone-400">
-                      We will send a 6-digit verification OTP to{' '}
-                      <strong className="text-[#F5F2EB]">{user.email}</strong>.
+                      OTP target: <strong className="text-[#F5F2EB]">{user.email}</strong>
                     </p>
                     <button
                       type="button"
@@ -930,7 +952,7 @@ export default function AccountDrawer() {
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={handlePasswordUpdate} className="space-y-3">
+                  <form noValidate onSubmit={handlePasswordUpdate} className="space-y-3">
                     <div>
                       <label className="mb-1 block text-[11px] text-stone-400">
                         Step 1: Enter 6-Digit Email OTP first

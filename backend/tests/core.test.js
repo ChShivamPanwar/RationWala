@@ -188,6 +188,18 @@ test('Mongoose schemas strip secrets in User.toJSON and enforce validation rules
   });
   await assert.rejects(() => badShop.validate(), (err) => Boolean(err.errors?.pincode && err.errors?.deliveryRadiusKm));
 
+  const validShop = new Shop({
+    ownerId: '507f1f77bcf86cd799439011',
+    name: 'Apna Kirana',
+    area: 'Vaishali',
+    pincode: '201002',
+    address: 'Main Road',
+    phone: '9876543210',
+    bannerUrl: 'https://res.cloudinary.com/demo/image/upload/banner.jpg',
+  });
+  await validShop.validate();
+  assert.equal(validShop.bannerUrl, 'https://res.cloudinary.com/demo/image/upload/banner.jpg');
+
   const badProduct = new Product({
     shopId: '507f1f77bcf86cd799439011',
     name: 'Atta',

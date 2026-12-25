@@ -55,10 +55,14 @@ export default function LoginPage() {
   async function handleVerifyOtp(e) {
     e.preventDefault();
     setError('');
+    if (!/^[0-9]{6}$/.test(otp.trim())) {
+      setError('Enter the 6-digit numeric OTP sent to your email.');
+      return;
+    }
     setSubmitting(true);
 
     try {
-      const loggedInUser = await verifyOtp(email.trim().toLowerCase(), otp);
+      const loggedInUser = await verifyOtp(email.trim().toLowerCase(), otp.trim());
       navigate(getHomePathForRole(loggedInUser.role), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Invalid OTP'));
@@ -70,10 +74,18 @@ export default function LoginPage() {
   async function handlePasswordLogin(e) {
     e.preventDefault();
     setError('');
+    if (!/^[0-9]{10}$/.test(phone.trim())) {
+      setError('Phone number must be 10 digits (without +91).');
+      return;
+    }
+    if (!password) {
+      setError('Enter your password.');
+      return;
+    }
     setSubmitting(true);
 
     try {
-      const loggedInUser = await login(phone, password);
+      const loggedInUser = await login(phone.trim(), password);
       navigate(getHomePathForRole(loggedInUser.role), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Login failed'));
@@ -109,6 +121,14 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setOtpNotice('');
+    if (!/^[0-9]{6}$/.test(resetOtp.trim())) {
+      setError('Enter the 6-digit numeric Email OTP first.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setError('New password must be at least 6 characters.');
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -148,9 +168,6 @@ export default function LoginPage() {
         </div>
       </div>
       <h1 className="font-serif text-3xl font-semibold text-[#F5F2EB]">Welcome back</h1>
-      <p className="mt-1 text-sm text-stone-400">
-        Sign in with a real 6-digit OTP sent to your registered email, or use phone &amp; password.
-      </p>
 
       {/* Mode Switcher */}
       <div className="mt-5 grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-[#0A0A0B] p-1">
@@ -199,7 +216,7 @@ export default function LoginPage() {
 
       {mode === 'otp' ? (
         !otpSent ? (
-          <form onSubmit={handleSendOtp} className="mt-5 space-y-4">
+          <form noValidate onSubmit={handleSendOtp} className="mt-5 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-stone-300">
                 Registered Email Address
@@ -223,7 +240,7 @@ export default function LoginPage() {
             </button>
           </form>
         ) : (
-          <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
+          <form noValidate onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-stone-300">
                 6-Digit OTP for {email}
@@ -271,7 +288,7 @@ export default function LoginPage() {
           </form>
         )
       ) : mode === 'password' ? (
-        <form onSubmit={handlePasswordLogin} className="mt-5 space-y-4">
+        <form noValidate onSubmit={handlePasswordLogin} className="mt-5 space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-stone-300">Phone Number</label>
             <input
@@ -323,10 +340,7 @@ export default function LoginPage() {
           </button>
         </form>
       ) : !resetOtpSent ? (
-        <form onSubmit={handleSendResetOtp} className="mt-5 space-y-4">
-          <p className="text-xs text-stone-400">
-            For security, passwords can only be reset after verifying a 6-digit Email OTP.
-          </p>
+        <form noValidate onSubmit={handleSendResetOtp} className="mt-5 space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-stone-300">
               Registered Email Address
@@ -362,7 +376,7 @@ export default function LoginPage() {
           </button>
         </form>
       ) : (
-        <form onSubmit={handleResetPassword} className="mt-5 space-y-4">
+        <form noValidate onSubmit={handleResetPassword} className="mt-5 space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-stone-300">
               Step 1: Enter 6-Digit OTP sent to {resetEmail}
