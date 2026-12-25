@@ -263,9 +263,22 @@ export async function updateOrderStatus(req, res) {
     if (!order.shopId.equals(shop._id)) {
       return res.status(403).json({ message: 'Order belongs to another shop' });
     }
+    if (['delivered', 'cancelled'].includes(order.status)) {
+      return res.status(400).json({ message: `Cannot change status of a ${order.status} order` });
+    }
 
     order.status = status;
     await order.save();
+
+    if (status === 'cancelled') {
+      for (const item of order.items || []) {
+        await Product.updateOne(
+          { _id: item.productId, stockQty: { $ne: null } },
+          { $inc: { stockQty: item.qty }, $set: { inStock: true } }
+        );
+      }
+    }
+
     await emitOrderEvent(req, order, 'order:updated');
     return res.json({ order });
   } catch (error) {
@@ -292,6 +305,9 @@ export async function assignDeliveryMan(req, res) {
     if (!order) return res.status(404).json({ message: 'Order not found' });
     if (!order.shopId.equals(shop._id)) {
       return res.status(403).json({ message: 'Order belongs to another shop' });
+    }
+    if (['delivered', 'cancelled'].includes(order.status)) {
+      return res.status(400).json({ message: `Cannot assign rider to a ${order.status} order` });
     }
 
     const rider = await User.findById(deliveryManId);
@@ -354,6 +370,12 @@ export async function markOrderDelivered(req, res) {
 
     if (!order.deliveryManId || !order.deliveryManId.equals(req.user._id)) {
       return res.status(403).json({ message: 'This order is not assigned to you' });
+    }
+    if (order.status === 'delivered') {
+      return res.status(400).json({ message: 'Order has already been delivered' });
+    }
+    if (order.status === 'cancelled') {
+      return res.status(400).json({ message: 'Cannot deliver a cancelled order' });
     }
 
     if (String(otp).trim() !== order.deliveryOtp) {

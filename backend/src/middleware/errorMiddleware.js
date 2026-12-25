@@ -31,7 +31,7 @@ export function errorHandler(err, _req, res, _next) {
     return res.status(400).json({ message: 'Invalid ID format' });
   }
 
-  const statusCode = err?.statusCode || 500;
+  const statusCode = err?.statusCode || err?.status || 500;
   const message = err?.message || 'Internal server error';
 
   if (process.env.NODE_ENV !== 'production') {

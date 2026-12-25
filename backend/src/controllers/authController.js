@@ -34,6 +34,15 @@ export async function register(req, res) {
       return res.status(400).json({ message: 'Name, phone, and password are required' });
     }
 
+    if (
+      typeof name !== 'string' ||
+      typeof phone !== 'string' ||
+      typeof password !== 'string' ||
+      (email !== undefined && typeof email !== 'string')
+    ) {
+      return res.status(400).json({ message: 'Invalid input format' });
+    }
+
     if (password.length < 6) {
       return res.status(400).json({ message: 'Password must be at least 6 characters' });
     }
@@ -69,6 +78,9 @@ export async function register(req, res) {
     const token = signToken(user);
     return res.status(201).json({ token, user });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(400).json({ message: 'An account with this phone or email already exists' });
+    }
     if (error.name === 'ValidationError') {
       const firstMsg = Object.values(error.errors)[0]?.message || 'Validation failed';
       return res.status(400).json({ message: firstMsg });
@@ -88,6 +100,10 @@ export async function login(req, res) {
 
     if (!phone || !password) {
       return res.status(400).json({ message: 'Phone and password are required' });
+    }
+
+    if (typeof phone !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({ message: 'Phone and password must be valid text values' });
     }
 
     const user = await User.findOne({ phone: String(phone).trim() });
@@ -128,6 +144,10 @@ export async function createDeliveryMan(req, res) {
       return res.status(400).json({ message: 'Name, phone, and password are required' });
     }
 
+    if (typeof name !== 'string' || typeof phone !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({ message: 'Invalid rider input format' });
+    }
+
     if (password.length < 6) {
       return res.status(400).json({ message: 'Password must be at least 6 characters' });
     }
@@ -155,6 +175,9 @@ export async function createDeliveryMan(req, res) {
 
     return res.status(201).json({ deliveryMan });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(400).json({ message: 'Phone number is already registered' });
+    }
     if (error.name === 'ValidationError') {
       const firstMsg = Object.values(error.errors)[0]?.message || 'Validation failed';
       return res.status(400).json({ message: firstMsg });
@@ -269,6 +292,9 @@ export async function updateProfile(req, res) {
     await req.user.save();
     return res.json({ user: req.user, message: 'Profile updated successfully' });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(400).json({ message: 'Phone or email is already linked to another account' });
+    }
     if (error.name === 'ValidationError') {
       const firstMsg = Object.values(error.errors)[0]?.message || 'Validation failed';
       return res.status(400).json({ message: firstMsg });
@@ -357,7 +383,7 @@ async function verifyOtpAndResetPassword(user, rawOtp, newPassword) {
   if (!/^[0-9]{6}$/.test(otp)) {
     return { status: 400, message: 'Enter the 6-digit Email OTP first before resetting password' };
   }
-  if (nextPassword.length < 6) {
+  if (typeof newPassword !== 'string' || nextPassword.length < 6) {
     return { status: 400, message: 'New password must be at least 6 characters' };
   }
   if (!user.passwordResetOtpHash || !user.passwordResetOtpExpiresAt) {
