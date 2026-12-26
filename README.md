@@ -6,6 +6,11 @@
     Connecting neighborhood shops (<em>Kirana, Dairy, Bakery, Medical, Vegetables, Toy &amp; Gifting</em>) with nearby customers within a 10–20 km radius — fulfilled by <strong>each shopkeeper's own dedicated delivery riders</strong>.
   </p>
   <p>
+    <a href="https://github.com/ChShivamPanwar/RationWala/actions/workflows/ci.yml">
+      <img src="https://github.com/ChShivamPanwar/RationWala/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
+    </a>
+  </p>
+  <p>
     <a href="https://rationwala-app-production.up.railway.app"><strong>Live Production App</strong></a>
     &nbsp;&middot;&nbsp;
     <a href="docs/RATIONWALA_HANDBOOK.md"><strong>System Architecture &amp; Handbook</strong></a>
@@ -37,13 +42,13 @@ Quick-commerce apps rarely serve smaller towns, suburbs, and local mohallas — 
 ## Features by Role
 
 ### Customer (`/`, `/shops/:shopId`, `/cart`, `/orders`)
-- Auto-GPS hyperlocal shop discovery within **10 / 15 / 20 km** with global search (`q`), pincode, category chips, `Open Only`, and `Delivering to Me` filters.
-- Grouped in-shop product catalog with live search, stock indicators, and a persistent single-shop cart (`CartDrawer` + `localStorage`).
-- Landmark-first Cash on Delivery (COD) checkout with automatic customer GPS pin capture.
+- Auto-GPS hyperlocal shop discovery within **10 / 15 / 20 km**, instant client-side search with live suggestions, pincode, category chips, `Open Only`, and `Delivering to Me` filters.
+- Photo-left minimal product & shop cards, grouped in-shop product catalog with live search, stock indicators, and a persistent single-shop cart (`FloatingBagBar` + `CartDrawer` + `localStorage`).
+- Landmark-first Cash on Delivery (COD) checkout with inline form validation and automatic customer GPS pin capture.
 - 5-step live order tracker (`Placed` → `Accepted` → `Packed` → `Out for Delivery` → `Delivered`), 4-digit delivery OTP badge, and live **Leaflet** tracking map + ETA.
 
 ### Shopkeeper (`/shopkeeper`)
-- Shop onboarding & management: 1-tap `Open / Closed` switch, `Delivering ON / OFF` toggle, custom delivery radius (`1–20 km`), delivery fee, min order, and GPS pin sync.
+- Shop onboarding & management: 1-tap `Open / Closed` switch, `Delivering ON / OFF` toggle, custom delivery radius (`1–20 km`), storefront banner photo upload (`POST /api/uploads/shop-banner`), delivery fee, min order, and GPS pin sync.
 - Product CRUD with preset/custom categories, exact stock count tracking (`stockQty`), browser-side image compression + Cloudinary/local uploads, and **Bulk CSV / Excel Upload** with sample template download and row-level validation errors.
 - Private rider fleet management (`POST /api/auth/delivery-men`), instant new-order chime alerts, status progression, rider dispatch, and COD cash reconciliation ledger.
 
@@ -68,7 +73,7 @@ flowchart LR
 
     Browser <-->|"REST + Bearer JWT & Socket.io"| Express
     Express <-->|"Mongoose ODM (Pool 20)"| Atlas
-    Express -->|"Product & Avatar Images"| Cloud
+    Express -->|"Product, Banner & Avatar Images"| Cloud
     Express -->|"Login & Reset OTPs"| Mail
 ```
 
@@ -81,7 +86,7 @@ flowchart LR
 | **Frontend** | React 19, Vite 6, Tailwind CSS v4, React Router v7, Axios, Socket.io Client, Leaflet (OpenStreetMap), Lucide Icons |
 | **Backend** | Node.js 20+, Express 5, Socket.io, Mongoose 9, `jsonwebtoken`, `bcryptjs`, Multer, SheetJS (`xlsx`), Nodemailer |
 | **Cloud & Storage** | MongoDB Atlas, Cloudinary (with local fallback), Brevo HTTPS Email API, Railway |
-| **Testing** | Node.js built-in test runner (`node:test`, `node:assert/strict`) |
+| **Testing & CI** | Node.js built-in test runner (`node:test`, `node:assert/strict`) — 18 unit, security & concurrency tests + GitHub Actions CI |
 
 ---
 
@@ -94,7 +99,7 @@ flowchart LR
 | **Shops** | `GET /api/shops`, `GET /api/shops/:shopId`, `POST /api/shops`, `GET /api/shops/mine`, `PATCH /api/shops/mine`, `PATCH /api/shops/mine/toggle-open` |
 | **Products** | `POST /api/products`, `POST /api/products/bulk`, `PATCH /api/products/:productId`, `PATCH /api/products/:productId/toggle-stock`, `DELETE /api/products/:productId` |
 | **Orders** | `POST /api/orders`, `GET /api/orders/my`, `GET /api/orders/shop`, `PATCH /api/orders/:orderId/status`, `PATCH /api/orders/:orderId/assign`, `GET /api/orders/delivery`, `PATCH /api/orders/:orderId/deliver`, `DELETE /api/orders/:orderId` |
-| **Uploads** | `POST /api/uploads/product-image`, `POST /api/uploads/avatar` |
+| **Uploads** | `POST /api/uploads/product-image`, `POST /api/uploads/shop-banner`, `POST /api/uploads/avatar` |
 
 ---
 

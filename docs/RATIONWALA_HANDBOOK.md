@@ -32,6 +32,7 @@ Think of a MERN app as a **Restaurant**:
 
 ```text
 MERN PROJECT/
+├── .github/workflows/ci.yml          # GitHub Actions CI (backend tests + frontend production build)
 ├── .gitignore                        # Keeps node_modules/, .env, dist/, logs out of GitHub
 ├── LICENSE                           # MIT open-source license
 ├── package.json                      # Root scripts: build, start, test, dev:backend, dev:frontend
@@ -46,7 +47,8 @@ MERN PROJECT/
 │   ├── package.json                  # Express 5, Mongoose 9, Socket.io, Multer, Cloudinary, xlsx, JWT
 │   ├── server.js                     # Unified production + dev HTTP/Socket.io server & React SPA host
 │   ├── tests/
-│   │   └── core.test.js              # Built-in node:test suite for geo, mailer, middleware & schemas
+│   │   ├── core.test.js              # Built-in node:test suite for geo, mailer, middleware & schemas
+│   │   └── hard-cases.test.js        # Security, RBAC, atomic stock race & 100-concurrency test cases
 │   └── src/
 │       ├── config/db.js              # MongoDB Atlas connection pool + fast fail timeout
 │       ├── middleware/
@@ -174,7 +176,7 @@ Data is stored in **4 MongoDB Collections** via Mongoose Schemas:
 - [x] **Phase 4:** Socket.io real-time order alerts + chime, live progress updates, and Multer product image uploads.
 - [x] **Phase 5:** Production hardening (ObjectId validation, centralized error handler, security headers, unified React `dist/` serving, `railway.json`), handbook & README finalized.
 - [x] **Phase 6 (V2):** 10–20 km geospatial discovery, Leaflet live map + ETA, delivery range toggles, RBAC isolation, avatars & Account drawer, bulk CSV/Excel upload, per-user past-order hiding (`hiddenBy`), Light/Dark Gold dual themes, and HTTPS Brevo Email OTP.
-- [x] **Phase 7 (Portfolio Freeze):** MIT `LICENSE`, built-in `node:test` unit suite, CastError body ID hardening, V2 `README.md`, and synced handbook.
+- [x] **Phase 7 (Portfolio Freeze):** MIT `LICENSE`, built-in `node:test` unit + security/concurrency suite (18 tests), GitHub Actions CI, photo-left minimal UI + shopkeeper banners, Auth/Order hardening, V2 `README.md`, and synced handbook.
 
 ---
 
@@ -360,6 +362,10 @@ flowchart LR
 13. `a25e42d` — Release RationWala V2: 10-20km discovery, live GPS map & ETA, delivery range controls, avatars, RBAC, bulk CSV/Excel upload, and new branding
 14. `b60f4f1` — Allow deleting past orders per user and add predefined/custom product category dropdown
 15. `e92237c` — Add 1-click Blinkit/Zomato Light & Dark Gold theme switcher and HTTPS Brevo email OTP support for Railway
+16. `cda9ed1` — Docs & polish: upgrade V2 README, sync handbook, add MIT license, tests, and CastError handling
+17. `6aaf648` — Polish mobile UX: instant shop search, skeletons, retry actions, inline checkout validation, and a11y
+18. `aa44c8e` — Minimal photo-left UI, shopkeeper banner uploads, bottom promise, and clean format-on-error validation
+19. `bd7f408` — Harden auth/order edge cases, restore cancelled stock, and add 18-case security/concurrency test suite
 
 ### Scaling Path for Future Growth (When Traffic Hits 10,000+ Users)
 1. **Database Indexes** *(Already started on `Shop.pincode`)* → **CDN/Cloudinary** *(Already wired)* → **Redis Cache** (cache `GET /api/shops?pincode=...` & invalidate on shop toggle) → **Vertical Scaling** (more CPU/RAM) → **Load Balancer + Horizontal Scaling** (multiple stateless Node servers sharing Socket.io via `@socket.io/redis-adapter`).
