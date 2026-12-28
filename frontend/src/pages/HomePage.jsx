@@ -84,7 +84,7 @@ const PROMISE_ITEMS = [
   {
     num: '03',
     icon: ShieldCheck,
-    title: 'Doorstep OTP & COD',
+    title: 'Secure PIN & Cash on Delivery',
     desc: 'Pay cash on delivery with 4-digit OTP check.',
   },
 ];
@@ -283,7 +283,7 @@ export default function HomePage() {
             onSubmit={handleSearch}
             className="grid items-center gap-2.5 rounded-2xl border border-white/10 bg-[#0A0A0B]/90 p-2.5 sm:grid-cols-12 sm:p-3"
           >
-            <div className="relative sm:col-span-5">
+            <div className="relative sm:col-span-4">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
               <input
                 type="text"
@@ -379,8 +379,8 @@ export default function HomePage() {
               className="min-h-[42px] rounded-xl border border-white/10 bg-[#16161B] px-3 py-2 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none sm:col-span-2"
             />
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-stone-300 sm:col-span-2 sm:px-2">
-              <label className="flex min-h-[36px] cursor-pointer items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-stone-300 sm:col-span-3 sm:flex-nowrap sm:justify-center sm:px-1">
+              <label className="flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap">
                 <input
                   type="checkbox"
                   checked={openOnly}
@@ -392,7 +392,7 @@ export default function HomePage() {
                 />
                 Open
               </label>
-              <label className="flex min-h-[36px] cursor-pointer items-center gap-2">
+              <label className="flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap">
                 <input
                   type="checkbox"
                   checked={deliverableOnly}
@@ -435,8 +435,8 @@ export default function HomePage() {
           <span className="text-xs text-stone-400">{visibleShops.length} shops</span>
         </div>
 
-        {/* Visual Category Chips */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        {/* Visual Category Chips — evenly distributed across the full container width */}
+        <div className="grid grid-cols-4 gap-2 sm:gap-2.5 lg:grid-cols-8">
           {SHOP_CATEGORIES.map((cat) => {
             const CatIcon = cat.icon;
             const active = selectedCategory === cat.id;
@@ -445,18 +445,18 @@ export default function HomePage() {
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`flex min-h-[64px] min-w-[82px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-3 py-2 text-center text-xs font-semibold transition active:scale-[0.97] ${
+                className={`flex min-h-[68px] w-full flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center text-xs font-semibold transition active:scale-[0.97] ${
                   active
                     ? 'border-[#D4AF37] bg-[#D4AF37] text-black shadow-sm'
                     : 'border-white/10 bg-[#141417] text-stone-300 hover:border-[#D4AF37]/50'
                 }`}
               >
                 <CatIcon
-                  className={`h-5 w-5 ${active ? '' : 'text-[#D4AF37]'}`}
+                  className={`h-5 w-5 shrink-0 ${active ? '' : 'text-[#D4AF37]'}`}
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
-                <span className="whitespace-nowrap text-[11px]">{cat.label}</span>
+                <span className="w-full truncate text-[11px]">{cat.label}</span>
               </button>
             );
           })}
@@ -613,7 +613,7 @@ export default function HomePage() {
                         {shop.minOrder || 0}
                       </span>
                       <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-[#D4AF37] transition group-hover:translate-x-0.5">
-                        View shop <ArrowRight className="h-3 w-3" />
+                        Visit shop <ArrowRight className="h-3 w-3" />
                       </span>
                     </div>
                   </div>

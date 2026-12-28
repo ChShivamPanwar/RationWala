@@ -258,7 +258,7 @@ export default function Navbar() {
                 to="/register"
                 className="rounded-full bg-[#D4AF37] px-4 py-1.5 font-semibold uppercase tracking-wider text-black transition hover:bg-[#E5C158]"
               >
-                Join
+                Sign Up
               </Link>
             </div>
           )}
