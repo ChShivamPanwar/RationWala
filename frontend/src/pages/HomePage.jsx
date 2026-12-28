@@ -253,7 +253,7 @@ export default function HomePage() {
                   ? `${radiusKm} km`
                   : gpsStatus === 'locating'
                     ? 'Locating...'
-                    : 'All areas'}
+                    : 'Any distance'}
               </span>
               {RADIUS_OPTIONS.map((km) => (
                 <button
@@ -417,7 +417,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="min-h-[42px] rounded-xl border border-white/15 px-3.5 py-2 text-xs font-medium text-stone-300 transition hover:border-white/30 hover:text-white active:scale-[0.98]"
+                className="self-center bg-transparent px-2.5 py-1.5 text-xs font-medium text-stone-400 transition hover:text-[#F5F2EB] active:scale-[0.98]"
               >
                 Reset
               </button>

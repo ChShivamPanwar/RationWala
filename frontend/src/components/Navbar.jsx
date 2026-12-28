@@ -126,17 +126,17 @@ export default function Navbar() {
             onClick={toggleTheme}
             aria-label={isLight ? 'Switch to Dark Gold theme' : 'Switch to Light Blinkit theme'}
             title={isLight ? 'Switch to Dark Gold theme' : 'Switch to Fresh Light theme'}
-            className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[#141418] px-3 py-1.5 text-xs font-semibold text-stone-200 transition hover:border-[#D4AF37]"
+            className="flex items-center gap-1.5 bg-transparent px-2.5 py-1.5 text-xs font-medium text-stone-300 transition hover:text-[#D4AF37]"
           >
             {isLight ? (
               <>
                 <Moon className="h-3.5 w-3.5 text-[#1B5E3A]" />
-                <span>Dark Mode</span>
+                <span>Dark theme</span>
               </>
             ) : (
               <>
                 <Sun className="h-3.5 w-3.5 text-[#D4AF37]" />
-                <span>Light Mode</span>
+                <span>Light theme</span>
               </>
             )}
           </button>

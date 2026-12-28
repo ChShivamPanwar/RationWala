@@ -129,7 +129,7 @@ export default function App() {
                     </p>
                   </div>
                   <p className="mt-2">
-                    Hyperlocal commerce powered by neighborhood shopkeepers &amp; their dedicated riders.
+                    Connecting you to neighborhood shops and local delivery riders.
                   </p>
                 </footer>
               </div>
