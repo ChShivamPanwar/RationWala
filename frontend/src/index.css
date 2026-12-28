@@ -303,6 +303,13 @@ html[data-theme="light"] .rw-shop-tile-muted {
   background-color: #f3f7f4 !important;
 }
 
+/* Lighter active treatment for selected distance filter pill so it doesn't compete with Search CTA */
+html[data-theme="light"] .rw-radius-pill-active {
+  background-color: #e6f4ec !important;
+  border-color: #1b5e3a !important;
+  color: #1b5e3a !important;
+}
+
 /* Respect OS/browser reduced-motion accessibility preferences */
 @media (prefers-reduced-motion: reduce) {
   html {

@@ -31,7 +31,7 @@ const SHOP_CATEGORIES = [
   { id: 'Kirana', label: 'Kirana', icon: Wheat },
   { id: 'Dairy', label: 'Dairy', icon: Milk },
   { id: 'Bakery', label: 'Bakery', icon: Croissant },
-  { id: 'Medical', label: 'Medical', icon: Pill },
+  { id: 'Medical', label: 'Pharmacy', icon: Pill },
   { id: 'Vegetables', label: 'Vegetables', icon: Carrot },
   { id: 'Toy & Gifting', label: 'Toy & Gifting', icon: Gift },
   { id: 'Other', label: 'Other', icon: ShoppingBag },
@@ -49,13 +49,30 @@ const SHOP_CARD_TINT = {
 };
 
 const CATEGORY_ICON_MAP = Object.fromEntries(SHOP_CATEGORIES.map((c) => [c.id, c.icon]));
+const CATEGORY_LABEL_MAP = Object.fromEntries(SHOP_CATEGORIES.map((c) => [c.id, c.label]));
 const RADIUS_OPTIONS = [10, 15, 20];
+
+/**
+ * Cleans erratic comma spacing (" , " -> ", ") and title-cases all-lowercase
+ * merchant names/addresses while preserving intentional mixed-case branding.
+ */
+function formatMerchantText(value) {
+  if (!value) return '';
+  const cleaned = String(value)
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned && cleaned === cleaned.toLowerCase()) {
+    return cleaned.replace(/\b([a-z])/g, (ch) => ch.toUpperCase());
+  }
+  return cleaned;
+}
 
 const PROMISE_ITEMS = [
   {
     num: '01',
     icon: Store,
-    title: '10–20 km Local Radius',
+    title: '10 to 20 km Local Radius',
     desc: 'Nearby neighborhood stores for fast doorstep delivery.',
   },
   {
@@ -105,8 +122,7 @@ function RationWalaPromiseSection() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[#F5F2EB]">
-                  <span className="mr-1 text-[#D4AF37]">{item.num}</span>
-                  {item.title}
+                  <span className="text-[#D4AF37]">{item.num}.</span> {item.title}
                 </p>
                 <p className="mt-0.5 text-[11px] text-stone-400">{item.desc}</p>
               </div>
@@ -245,7 +261,7 @@ export default function HomePage() {
                   onClick={() => setRadiusKm(km)}
                   className={`min-h-[34px] rounded-full px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.97] ${
                     radiusKm === km
-                      ? 'bg-[#D4AF37] text-black'
+                      ? 'rw-radius-pill-active border border-[#D4AF37] bg-[#D4AF37]/15 text-[#D4AF37]'
                       : 'border border-white/15 bg-[#18181D] text-stone-300 hover:border-[#D4AF37]/50'
                   }`}
                 >
@@ -328,9 +344,12 @@ export default function HomePage() {
                             className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs transition hover:bg-white/5"
                           >
                             <div className="min-w-0">
-                              <p className="truncate font-semibold text-[#F5F2EB]">{shop.name}</p>
+                              <p className="truncate font-semibold text-[#F5F2EB]">
+                                {formatMerchantText(shop.name)}
+                              </p>
                               <p className="truncate text-[11px] text-stone-400">
-                                {shop.category} • {shop.area}
+                                {CATEGORY_LABEL_MAP[shop.category] || shop.category} •{' '}
+                                {formatMerchantText(shop.area)}
                               </p>
                             </div>
                             <span className="shrink-0 text-[11px] font-semibold text-[#D4AF37]">
@@ -526,7 +545,7 @@ export default function HomePage() {
                           <CategoryIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                         </span>
                         <span className="mt-2 max-w-full truncate rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-stone-400">
-                          {shop.category}
+                          {CATEGORY_LABEL_MAP[shop.category] || shop.category}
                         </span>
                       </div>
                     )}
@@ -554,7 +573,7 @@ export default function HomePage() {
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <h3 className="truncate font-serif text-base font-semibold text-[#F5F2EB] transition group-hover:text-[#D4AF37] sm:text-lg">
-                          {shop.name}
+                          {formatMerchantText(shop.name)}
                         </h3>
                         {shop.distanceKm !== undefined && (
                           <span className="shrink-0 text-[11px] font-semibold text-[#D4AF37]">
@@ -566,7 +585,7 @@ export default function HomePage() {
                       <p className="mt-1 flex items-center gap-1 truncate text-xs text-stone-400">
                         <MapPin className="h-3 w-3 shrink-0 text-[#D4AF37]/80" />
                         <span className="truncate">
-                          {shop.area}, {shop.pincode}
+                          {formatMerchantText(shop.area)}, {shop.pincode}
                         </span>
                       </p>
 
