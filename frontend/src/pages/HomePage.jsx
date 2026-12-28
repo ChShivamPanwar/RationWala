@@ -72,7 +72,7 @@ const PROMISE_ITEMS = [
   {
     num: '01',
     icon: Store,
-    title: '10 to 20 km Local Radius',
+    title: 'Up to 20 km Delivery Radius',
     desc: 'Order from neighborhood stores for quick doorstep delivery.',
   },
   {
@@ -379,8 +379,8 @@ export default function HomePage() {
               className="min-h-[42px] rounded-xl border border-white/10 bg-[#16161B] px-3 py-2 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none sm:col-span-2"
             />
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-stone-300 sm:col-span-3 sm:flex-nowrap sm:justify-center sm:px-1">
-              <label className="flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap">
+            <div className="flex h-[42px] flex-nowrap items-center justify-center gap-4 px-1 text-xs text-stone-300 sm:col-span-3">
+              <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap leading-none">
                 <input
                   type="checkbox"
                   checked={openOnly}
@@ -388,11 +388,11 @@ export default function HomePage() {
                     setOpenOnly(e.target.checked);
                     fetchShops({ openOnly: e.target.checked });
                   }}
-                  className="h-4 w-4 accent-[#D4AF37]"
+                  className="m-0 h-4 w-4 accent-[#D4AF37]"
                 />
-                Open
+                <span>Open</span>
               </label>
-              <label className="flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap">
+              <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap leading-none">
                 <input
                   type="checkbox"
                   checked={deliverableOnly}
@@ -400,9 +400,9 @@ export default function HomePage() {
                     setDeliverableOnly(e.target.checked);
                     fetchShops({ deliverableOnly: e.target.checked });
                   }}
-                  className="h-4 w-4 accent-[#D4AF37]"
+                  className="m-0 h-4 w-4 accent-[#D4AF37]"
                 />
-                Offers delivery
+                <span>Home delivery</span>
               </label>
             </div>
 
@@ -448,12 +448,12 @@ export default function HomePage() {
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`flex min-h-[68px] w-full flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center text-xs font-semibold transition active:scale-[0.97] ${
                   active
-                    ? 'border-[#D4AF37] bg-[#D4AF37] text-black shadow-sm'
+                    ? 'rw-category-chip-active border-[#D4AF37] bg-[#D4AF37]/15 text-[#D4AF37] shadow-sm'
                     : 'border-white/10 bg-[#141417] text-stone-300 hover:border-[#D4AF37]/50'
                 }`}
               >
                 <CatIcon
-                  className={`h-5 w-5 shrink-0 ${active ? '' : 'text-[#D4AF37]'}`}
+                  className="h-5 w-5 shrink-0 text-[#D4AF37]"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />

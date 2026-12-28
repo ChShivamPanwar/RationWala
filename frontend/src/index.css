@@ -310,6 +310,13 @@ html[data-theme="light"] .rw-radius-pill-active {
   color: #1b5e3a !important;
 }
 
+/* Subtle sage/light-green active state for category tiles so they don't overpower store listings */
+html[data-theme="light"] .rw-category-chip-active {
+  background-color: #e6f4ec !important;
+  border-color: #1b5e3a !important;
+  color: #1b5e3a !important;
+}
+
 /* Outlined header Sign Up CTA so it doesn't compete visually with primary Search button */
 html[data-theme="light"] .rw-nav-signup-outline {
   background-color: transparent !important;
