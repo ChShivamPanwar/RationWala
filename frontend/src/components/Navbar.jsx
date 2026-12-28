@@ -113,7 +113,7 @@ export default function Navbar() {
                 }`}
               >
                 <MapPin className="h-2.5 w-2.5" />
-                {coords ? 'GPS' : 'Set GPS'}
+                {coords ? 'GPS' : 'Use my location'}
               </button>
             )}
           </div>
@@ -131,12 +131,12 @@ export default function Navbar() {
             {isLight ? (
               <>
                 <Moon className="h-3.5 w-3.5 text-[#1B5E3A]" />
-                <span>Dark</span>
+                <span>Dark Mode</span>
               </>
             ) : (
               <>
                 <Sun className="h-3.5 w-3.5 text-[#D4AF37]" />
-                <span>Light</span>
+                <span>Light Mode</span>
               </>
             )}
           </button>

@@ -133,6 +133,11 @@ html[data-theme="light"] .rw-wordmark-ration {
   color: #1b5e3a !important;
 }
 
+/* Darken brand orange in light mode to pass WCAG AA 4.5:1 contrast against #ffffff */
+html[data-theme="light"] .text-\[\#F58220\] {
+  color: #b85000 !important;
+}
+
 html[data-theme="light"] .text-stone-200 {
   color: #1f2937 !important;
 }
@@ -291,6 +296,11 @@ html[data-theme="light"] .rw-saffron-badge {
 .rw-shop-banner .rw-eta-chip {
   background-color: rgba(255, 255, 255, 0.94) !important;
   color: #1b5e3a !important;
+}
+
+/* Subtle muted left category tile for store cards without custom banner photos */
+html[data-theme="light"] .rw-shop-tile-muted {
+  background-color: #f3f7f4 !important;
 }
 
 /* Respect OS/browser reduced-motion accessibility preferences */

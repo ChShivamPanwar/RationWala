@@ -1,14 +1,21 @@
 import {
   ArrowRight,
+  Carrot,
   Clock,
+  Croissant,
   Crosshair,
+  Gift,
   MapPin,
+  Milk,
   Navigation,
+  Pill,
   RefreshCw,
   Search,
   ShieldCheck,
+  ShoppingBag,
   Store,
   Truck,
+  Wheat,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -20,24 +27,25 @@ import { useCart } from '../context/CartContext.jsx';
 import { useLocation } from '../context/LocationContext.jsx';
 
 const SHOP_CATEGORIES = [
-  { id: 'All', label: 'All Shops', icon: '🏪' },
-  { id: 'Kirana', label: 'Kirana', icon: '🌾' },
-  { id: 'Dairy', label: 'Dairy', icon: '🥛' },
-  { id: 'Bakery', label: 'Bakery', icon: '🥐' },
-  { id: 'Medical', label: 'Medical', icon: '💊' },
-  { id: 'Vegetables', label: 'Vegetables', icon: '🥬' },
-  { id: 'Toy & Gifting', label: 'Toy & Gifting', icon: '🎁' },
-  { id: 'Other', label: 'Other', icon: '🛍️' },
+  { id: 'All', label: 'All Shops', icon: Store },
+  { id: 'Kirana', label: 'Kirana', icon: Wheat },
+  { id: 'Dairy', label: 'Dairy', icon: Milk },
+  { id: 'Bakery', label: 'Bakery', icon: Croissant },
+  { id: 'Medical', label: 'Medical', icon: Pill },
+  { id: 'Vegetables', label: 'Vegetables', icon: Carrot },
+  { id: 'Toy & Gifting', label: 'Toy & Gifting', icon: Gift },
+  { id: 'Other', label: 'Other', icon: ShoppingBag },
 ];
 
-const SHOP_CARD_GRADIENT = {
-  Kirana: 'from-[#1B5E3A] to-[#2E7D32]',
-  Dairy: 'from-[#0F766E] to-[#14B8A6]',
-  Bakery: 'from-[#9A3412] to-[#F58220]',
-  Medical: 'from-[#0369A1] to-[#0284C7]',
-  Vegetables: 'from-[#15803D] to-[#22C55E]',
-  'Toy & Gifting': 'from-[#EA580C] to-[#F59E0B]',
-  Other: 'from-[#334155] to-[#475569]',
+// Soft, muted category tints so store name & details remain the primary visual focus
+const SHOP_CARD_TINT = {
+  Kirana: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+  Dairy: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
+  Bakery: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
+  Medical: 'bg-sky-500/10 text-sky-300 border-sky-500/20',
+  Vegetables: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
+  'Toy & Gifting': 'bg-amber-500/10 text-amber-300 border-amber-500/20',
+  Other: 'bg-white/5 text-stone-300 border-white/10',
 };
 
 const CATEGORY_ICON_MAP = Object.fromEntries(SHOP_CATEGORIES.map((c) => [c.id, c.icon]));
@@ -250,14 +258,14 @@ export default function HomePage() {
                 className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1 text-[11px] font-semibold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black active:scale-[0.97]"
               >
                 <Crosshair className="h-3 w-3" />
-                {coords ? 'GPS On' : 'Set GPS'}
+                {coords ? 'GPS On' : 'Use my location'}
               </button>
             </div>
           </div>
 
           <form
             onSubmit={handleSearch}
-            className="grid gap-2.5 rounded-2xl border border-white/10 bg-[#0A0A0B]/90 p-2.5 sm:grid-cols-12 sm:p-3"
+            className="grid items-center gap-2.5 rounded-2xl border border-white/10 bg-[#0A0A0B]/90 p-2.5 sm:grid-cols-12 sm:p-3"
           >
             <div className="relative sm:col-span-5">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
@@ -289,22 +297,25 @@ export default function HomePage() {
                 <div className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-2xl border border-white/15 bg-[#141417] shadow-2xl">
                   {matchingCategories.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 border-b border-white/10 px-3 py-2">
-                      {matchingCategories.map((cat) => (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            setSelectedCategory(cat.id);
-                            setSearchQuery('');
-                            setSearchFocused(false);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-2.5 py-1 text-[11px] font-semibold text-[#D4AF37]"
-                        >
-                          <span>{cat.icon}</span>
-                          <span>{cat.label}</span>
-                        </button>
-                      ))}
+                      {matchingCategories.map((cat) => {
+                        const CatIcon = cat.icon;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setSelectedCategory(cat.id);
+                              setSearchQuery('');
+                              setSearchFocused(false);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-2.5 py-1 text-[11px] font-semibold text-[#D4AF37]"
+                          >
+                            <CatIcon className="h-3 w-3" strokeWidth={1.75} />
+                            <span>{cat.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -349,7 +360,7 @@ export default function HomePage() {
               className="min-h-[42px] rounded-xl border border-white/10 bg-[#16161B] px-3 py-2 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none sm:col-span-2"
             />
 
-            <div className="flex flex-wrap items-center gap-4 px-1 text-xs text-stone-300 sm:col-span-2 sm:px-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-stone-300 sm:col-span-2 sm:px-2">
               <label className="flex min-h-[36px] cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
@@ -372,7 +383,7 @@ export default function HomePage() {
                   }}
                   className="h-4 w-4 accent-[#D4AF37]"
                 />
-                Delivers
+                Offers delivery
               </label>
             </div>
 
@@ -407,21 +418,29 @@ export default function HomePage() {
 
         {/* Visual Category Chips */}
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {SHOP_CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`flex min-h-[64px] min-w-[78px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-2.5 py-2 text-center text-xs font-semibold transition active:scale-[0.97] ${
-                selectedCategory === cat.id
-                  ? 'border-[#D4AF37] bg-[#D4AF37] text-black shadow-sm'
-                  : 'border-white/10 bg-[#141417] text-stone-300 hover:border-[#D4AF37]/50'
-              }`}
-            >
-              <span className="text-xl leading-none">{cat.icon}</span>
-              <span className="whitespace-nowrap text-[11px]">{cat.label}</span>
-            </button>
-          ))}
+          {SHOP_CATEGORIES.map((cat) => {
+            const CatIcon = cat.icon;
+            const active = selectedCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`flex min-h-[64px] min-w-[82px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-3 py-2 text-center text-xs font-semibold transition active:scale-[0.97] ${
+                  active
+                    ? 'border-[#D4AF37] bg-[#D4AF37] text-black shadow-sm'
+                    : 'border-white/10 bg-[#141417] text-stone-300 hover:border-[#D4AF37]/50'
+                }`}
+              >
+                <CatIcon
+                  className={`h-5 w-5 ${active ? '' : 'text-[#D4AF37]'}`}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span className="whitespace-nowrap text-[11px]">{cat.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {error && (
@@ -481,8 +500,8 @@ export default function HomePage() {
         ) : (
           <div className="grid gap-3.5 sm:grid-cols-2">
             {visibleShops.map((shop) => {
-              const bannerGrad = SHOP_CARD_GRADIENT[shop.category] || SHOP_CARD_GRADIENT.Other;
-              const categoryIcon = CATEGORY_ICON_MAP[shop.category] || '🏪';
+              const tileTint = SHOP_CARD_TINT[shop.category] || SHOP_CARD_TINT.Other;
+              const CategoryIcon = CATEGORY_ICON_MAP[shop.category] || Store;
 
               return (
                 <Link
@@ -490,7 +509,7 @@ export default function HomePage() {
                   to={`/shops/${shop._id}`}
                   className="group flex min-h-[124px] overflow-hidden rounded-2xl border border-white/10 bg-[#141417] transition duration-200 hover:border-[#D4AF37]/50 hover:shadow-[0_10px_30px_-15px_rgba(27,94,58,0.22)]"
                 >
-                  {/* LEFT: Shop Banner Photo or Visual Category Tile */}
+                  {/* LEFT: Shop Banner Photo or Subtle Muted Category Tile */}
                   <div className="relative w-28 shrink-0 overflow-hidden border-r border-white/10 sm:w-36">
                     {shop.bannerUrl ? (
                       <ProductImage
@@ -500,11 +519,13 @@ export default function HomePage() {
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                       />
                     ) : (
-                      <div
-                        className={`rw-shop-banner flex h-full w-full flex-col items-center justify-center bg-gradient-to-br ${bannerGrad} p-2 text-center`}
-                      >
-                        <span className="text-3xl leading-none sm:text-4xl">{categoryIcon}</span>
-                        <span className="mt-1.5 rounded-full bg-black/25 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                      <div className="rw-shop-tile-muted flex h-full w-full flex-col items-center justify-center bg-[#18181D] p-2.5 text-center">
+                        <span
+                          className={`flex h-11 w-11 items-center justify-center rounded-2xl border ${tileTint}`}
+                        >
+                          <CategoryIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                        </span>
+                        <span className="mt-2 max-w-full truncate rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-stone-400">
                           {shop.category}
                         </span>
                       </div>
@@ -522,7 +543,7 @@ export default function HomePage() {
                     </span>
 
                     {shop.etaMinutes && (
-                      <span className="absolute bottom-2 left-2 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-bold text-[#F5F2EB] backdrop-blur-sm">
+                      <span className="absolute bottom-2 left-2 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
                         ~{shop.etaMinutes}m
                       </span>
                     )}
@@ -573,7 +594,7 @@ export default function HomePage() {
                         {shop.minOrder || 0}
                       </span>
                       <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-[#D4AF37] transition group-hover:translate-x-0.5">
-                        View <ArrowRight className="h-3 w-3" />
+                        View shop <ArrowRight className="h-3 w-3" />
                       </span>
                     </div>
                   </div>
