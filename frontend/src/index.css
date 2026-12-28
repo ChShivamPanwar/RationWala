@@ -310,6 +310,17 @@ html[data-theme="light"] .rw-radius-pill-active {
   color: #1b5e3a !important;
 }
 
+/* Outlined header Sign Up CTA so it doesn't compete visually with primary Search button */
+html[data-theme="light"] .rw-nav-signup-outline {
+  background-color: transparent !important;
+  border-color: #1b5e3a !important;
+  color: #1b5e3a !important;
+}
+html[data-theme="light"] .rw-nav-signup-outline:hover {
+  background-color: #1b5e3a !important;
+  color: #ffffff !important;
+}
+
 /* Respect OS/browser reduced-motion accessibility preferences */
 @media (prefers-reduced-motion: reduce) {
   html {

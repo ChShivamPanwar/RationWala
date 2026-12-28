@@ -33,7 +33,7 @@ const SHOP_CATEGORIES = [
   { id: 'Bakery', label: 'Bakery', icon: Croissant },
   { id: 'Medical', label: 'Pharmacy', icon: Pill },
   { id: 'Vegetables', label: 'Vegetables', icon: Carrot },
-  { id: 'Toy & Gifting', label: 'Toy & Gifting', icon: Gift },
+  { id: 'Toy & Gifting', label: 'Toys & Gifts', icon: Gift },
   { id: 'Other', label: 'Other', icon: ShoppingBag },
 ];
 
@@ -73,7 +73,7 @@ const PROMISE_ITEMS = [
     num: '01',
     icon: Store,
     title: '10 to 20 km Local Radius',
-    desc: 'Nearby neighborhood stores for fast doorstep delivery.',
+    desc: 'Order from neighborhood stores for quick doorstep delivery.',
   },
   {
     num: '02',
@@ -85,7 +85,7 @@ const PROMISE_ITEMS = [
     num: '03',
     icon: ShieldCheck,
     title: 'Secure PIN & Cash on Delivery',
-    desc: 'Pay cash on delivery with 4-digit OTP check.',
+    desc: 'Pay cash on delivery with a secure 4-digit code.',
   },
 ];
 
@@ -240,13 +240,14 @@ export default function HomePage() {
         </div>
 
         <div className="relative z-10 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="font-serif text-xl font-semibold text-[#F5F2EB] sm:text-3xl">
-              Local shops, fast doorstep delivery
-            </h1>
+          <h1 className="font-serif text-xl font-semibold text-[#F5F2EB] sm:text-3xl">
+            Local shops, fast doorstep delivery
+          </h1>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-stone-400">
+          <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0A0A0B]/90 p-2.5 sm:p-3">
+            {/* Location & distance filters integrated immediately above search inputs, left-aligned */}
+            <div className="flex flex-wrap items-center justify-start gap-1.5">
+              <span className="inline-flex items-center gap-1 pr-1 text-xs font-medium text-stone-400">
                 <Navigation className="h-3.5 w-3.5 text-[#D4AF37]" />
                 {coords
                   ? `${radiusKm} km`
@@ -259,7 +260,7 @@ export default function HomePage() {
                   key={km}
                   type="button"
                   onClick={() => setRadiusKm(km)}
-                  className={`min-h-[34px] rounded-full px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.97] ${
+                  className={`min-h-[32px] rounded-full px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.97] ${
                     radiusKm === km
                       ? 'rw-radius-pill-active border border-[#D4AF37] bg-[#D4AF37]/15 text-[#D4AF37]'
                       : 'border border-white/15 bg-[#18181D] text-stone-300 hover:border-[#D4AF37]/50'
@@ -271,18 +272,17 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => refreshLocation()}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1 text-[11px] font-semibold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black active:scale-[0.97]"
+                className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1 text-[11px] font-semibold text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-black active:scale-[0.97]"
               >
                 <Crosshair className="h-3 w-3" />
                 {coords ? 'GPS On' : 'Use my location'}
               </button>
             </div>
-          </div>
 
-          <form
-            onSubmit={handleSearch}
-            className="grid items-center gap-2.5 rounded-2xl border border-white/10 bg-[#0A0A0B]/90 p-2.5 sm:grid-cols-12 sm:p-3"
-          >
+            <form
+              onSubmit={handleSearch}
+              className="grid items-center gap-2.5 sm:grid-cols-12"
+            >
             <div className="relative sm:col-span-4">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
               <input
@@ -423,6 +423,7 @@ export default function HomePage() {
               </button>
             </div>
           </form>
+          </div>
         </div>
       </section>
 
