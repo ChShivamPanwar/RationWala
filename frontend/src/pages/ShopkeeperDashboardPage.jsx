@@ -25,14 +25,27 @@ import { compressImageFile, normalizeImageUrl } from '../utils/image.js';
 import { playOrderChime } from '../utils/sound.js';
 
 const CATEGORIES = [
-  'Kirana',
-  'Dairy',
-  'Bakery',
-  'Medical',
-  'Vegetables',
-  'Toy & Gifting',
-  'Other',
+  { value: 'Kirana', label: 'Kirana' },
+  { value: 'Dairy', label: 'Dairy' },
+  { value: 'Bakery', label: 'Bakery' },
+  { value: 'Medical', label: 'Pharmacy' },
+  { value: 'Vegetables', label: 'Vegetables' },
+  { value: 'Toy & Gifting', label: 'Toys & Gifts' },
+  { value: 'Other', label: 'Other' },
 ];
+const CATEGORY_LABEL_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.label]));
+
+function formatMerchantText(value) {
+  if (!value) return '';
+  const cleaned = String(value)
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned && cleaned === cleaned.toLowerCase()) {
+    return cleaned.replace(/\b([a-z])/g, (ch) => ch.toUpperCase());
+  }
+  return cleaned;
+}
 
 const PRODUCT_CATEGORIES = [
   { value: 'Groceries', label: 'Groceries (Atta, Rice, Dal, Oil)' },
@@ -43,8 +56,8 @@ const PRODUCT_CATEGORIES = [
   { value: 'Bakery', label: 'Bakery (Bread, Cakes, Rusks)' },
   { value: 'Personal Care', label: 'Personal Care (Soap, Shampoo)' },
   { value: 'Household', label: 'Household (Detergent, Cleaning)' },
-  { value: 'Medical', label: 'Medical (Medicines, First Aid)' },
-  { value: 'Toy & Gifting', label: 'Toy & Gifting (Toys, Teddy, Gifts)' },
+  { value: 'Medical', label: 'Pharmacy (Medicines, First Aid)' },
+  { value: 'Toy & Gifting', label: 'Toys & Gifts (Toys, Teddy, Gifts)' },
   { value: 'Stationery', label: 'Stationery (Notebooks, Pens)' },
   { value: 'General', label: 'General' },
 ];
@@ -61,7 +74,7 @@ const STATUS_BADGE = {
 };
 
 const INPUT_CLASS =
-  'w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 py-2.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none';
+  'h-[42px] w-full rounded-xl border border-white/10 bg-[#1A1A1F] px-3.5 text-sm text-[#F5F2EB] placeholder:text-stone-500 focus:border-[#D4AF37] focus:outline-none';
 
 export default function ShopkeeperDashboardPage() {
   const { user } = useAuth();
@@ -740,8 +753,8 @@ export default function ShopkeeperDashboardPage() {
                 className={INPUT_CLASS}
               >
                 {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
+                  <option key={cat.value} value={cat.value}>
+                    {cat.label}
                   </option>
                 ))}
               </select>
@@ -1007,14 +1020,14 @@ export default function ShopkeeperDashboardPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
-                {shop.category}
+                {CATEGORY_LABEL_MAP[shop.category] || shop.category}
               </span>
               <span className="text-xs text-stone-400">
-                {shop.area}, {shop.pincode}
+                {formatMerchantText(shop.area)}, {shop.pincode}
               </span>
             </div>
             <h1 className="mt-2 break-words font-serif text-2xl font-semibold text-[#F5F2EB] sm:text-3xl">
-              {shop.name}
+              {formatMerchantText(shop.name)}
             </h1>
           </div>
 
@@ -1105,7 +1118,7 @@ export default function ShopkeeperDashboardPage() {
                 onClick={() => handleUpdateDeliverySettings({ deliveryRadiusKm: km })}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                   (shop.deliveryRadiusKm ?? 10) === km && shop.deliveryEnabled !== false
-                    ? 'bg-[#D4AF37] text-black'
+                    ? 'rw-radius-pill-active border border-[#D4AF37] bg-[#D4AF37]/15 text-[#D4AF37]'
                     : 'border border-white/15 bg-[#18181D] text-stone-300 hover:border-[#D4AF37]/50'
                 }`}
               >
@@ -1140,8 +1153,8 @@ export default function ShopkeeperDashboardPage() {
                 className={INPUT_CLASS}
               >
                 {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
+                  <option key={cat.value} value={cat.value}>
+                    {cat.label}
                   </option>
                 ))}
               </select>
@@ -1582,7 +1595,7 @@ export default function ShopkeeperDashboardPage() {
             onSubmit={handleAddProduct}
             className="grid gap-3 rounded-2xl border border-white/10 bg-[#141417] p-4 sm:grid-cols-12 sm:p-5"
           >
-            <div className="sm:col-span-4">
+            <div className="sm:col-span-3">
               <label className="mb-1 block text-[11px] font-medium text-stone-400">
                 Item Name *
               </label>
@@ -1633,7 +1646,7 @@ export default function ShopkeeperDashboardPage() {
                 className={INPUT_CLASS}
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-3">
               <label className="mb-1 block text-[11px] font-medium text-stone-400">
                 Category *
               </label>
@@ -1647,7 +1660,7 @@ export default function ShopkeeperDashboardPage() {
                       e.target.value === CUSTOM_CATEGORY_VALUE ? f.customCategory : '',
                   }))
                 }
-                className={INPUT_CLASS}
+                className={`${INPUT_CLASS} truncate`}
               >
                 {PRODUCT_CATEGORIES.map((cat) => (
                   <option key={cat.value} value={cat.value}>

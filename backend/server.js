@@ -70,10 +70,41 @@ app.use('/api', apiNotFound);
 
 // 7. Serve built React frontend in production (or whenever frontend/dist exists)
 const frontendDistDir = path.resolve(__dirname, '../frontend/dist');
-if (fs.existsSync(path.join(frontendDistDir, 'index.html'))) {
-  app.use(express.static(frontendDistDir));
+const frontendIndexPath = path.join(frontendDistDir, 'index.html');
+if (fs.existsSync(frontendIndexPath)) {
+  // Content-hashed Vite bundles under /assets/ can be cached long-term
+  app.use(
+    '/assets',
+    express.static(path.join(frontendDistDir, 'assets'), {
+      maxAge: '1y',
+      immutable: true,
+    })
+  );
+  // Missing old hashed assets must return 404 (never serve index.html as JS/CSS)
+  app.use('/assets', (_req, res) => {
+    res.status(404).type('text/plain').send('Asset not found');
+  });
+
+  // Serve remaining static files (icons, manifest, sw.js) without caching sw.js or HTML
+  app.use(
+    express.static(frontendDistDir, {
+      index: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('sw.js') || filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          res.setHeader('Pragma', 'no-cache');
+          res.setHeader('Expires', '0');
+        }
+      },
+    })
+  );
+
+  // Serve SPA entry point with no-store so browsers always get the latest deployment
   app.get('/{*splat}', (_req, res) => {
-    res.sendFile(path.join(frontendDistDir, 'index.html'));
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.sendFile(frontendIndexPath);
   });
 }
 
